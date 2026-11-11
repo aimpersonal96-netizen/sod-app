@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.13.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.14.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -489,7 +489,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.13.0';
+  const VERSION = '1.14.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -839,7 +839,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const cnt = {}, hol = {}; names.forEach((n) => { cnt[n] = 0; hol[n] = 0; });
     const prior = term && nights.length ? range(term.from, addDays(nights[0], -1)).filter((d) => isDutyNight(state, d)) : [];
     const tally = (d, list) => (list || []).forEach((n) => { if (n in cnt) { cnt[n]++; if (isHolidayNight(state, d)) hol[n]++; } });
-    prior.forEach((d) => tally(d, state.schedule[d]));
+    prior.forEach((d) => tally(d, plannedAt(state, d)));
     nights.forEach((d) => { if (sched[d] && sched[d].length && !free.includes(d)) tally(d, sched[d]); });
     const act = activeStaff(state), size = { M: act.filter((s) => s.gender === 'M').length, F: act.filter((s) => s.gender === 'F').length };
     const slots = { M: 0, F: 0 }, holSlots = { M: 0, F: 0 };
@@ -969,6 +969,12 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   }
   // สรุปความเป็นธรรม: เดือนนี้ และสะสมตั้งแต่ต้นเทอมถึงสิ้นเดือนนี้ (ไม่มีเทอม = เฉพาะเดือน) นับจากตารางจริง (เวรเดี่ยวนับ 1 คืน)
   // ถ้าเดือนนั้นมีหลายเทอม ยอดสะสมใช้เทอมของคืนเวรสุดท้ายของเดือน (เทอมล่าสุด) ส่วนคอลัมน์ "เดือนนี้" นับทุกคืนในเดือน
+  // ตารางที่ใช้นับความสมดุลของคืน d: ถ้าเดือนนั้นประกาศแล้วและมีสำเนาของคืนนั้น ใช้ตารางที่ประกาศ (ก่อนสลับหลังประกาศ)
+  // เพื่อให้ครูที่สมัครใจรับเวรแทนเพื่อน ไม่ถูกมองว่าทำเวรเกิน แล้วถูกเลี่ยง/ผลักให้คนอื่นในเดือนถัดไป · ค่าตอบแทนยังคิดจากตารางจริงตามเดิม
+  const plannedAt = (state, d) => {
+    const ann = (((state.months || {})[monthOf(d)] || {}).announced) || null;
+    return ann && Array.isArray(ann[d]) && ann[d].length ? ann[d] : (state.schedule[d] || []);
+  };
   function fairness(state, ym) {
     const { start, end } = monthRange(ym), monthNights = range(start, end).filter((d) => isDutyNight(state, d));
     const term = monthNights.length ? termOf(state, monthNights[monthNights.length - 1]) : termOfMonth(state, ym);
@@ -976,7 +982,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const rows = {}; state.staff.forEach((s) => { rows[s.name] = { name: s.name, gender: s.gender, active: s.active !== false, month: 0, monthHol: 0, cum: 0, cumHol: 0, travel: 0 }; });
     range(from < start ? from : start, end).filter((d) => isDutyNight(state, d)).forEach((d) => {
       const h = isHolidayNight(state, d), inMonth = d >= start, inCum = d >= from && d <= to;
-      (state.schedule[d] || []).forEach((n) => { const r = rows[n]; if (!r) return; if (inCum) { r.cum++; if (h) r.cumHol++; } if (inMonth) { r.month++; if (h) r.monthHol++; if (onTravel(state, n, d)) r.travel++; } });
+      plannedAt(state, d).forEach((n) => { const r = rows[n]; if (!r) return; if (inCum) { r.cum++; if (h) r.cumHol++; } if (inMonth) { r.month++; if (h) r.monthHol++; if (onTravel(state, n, d)) r.travel++; } });
     });
     const list = state.staff.map((s) => rows[s.name]).filter((r) => r.active || r.cum);
     const spread = (g, k) => { const v = list.filter((r) => r.gender === g && r.active).map((r) => r[k]); return v.length ? Math.max(...v) - Math.min(...v) : 0; };
@@ -1149,7 +1155,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   return { VERSION, SCHEMA, isSupportedVersion, migrate, THAI_DOW, THAI_MONTH, SHORT_MONTH, GENDER_LABEL, GENDER_SHORT,
     parse, fmt, addDays, diffDays, dow, range, isIso, monthOf, monthRange, addMonth,
-    defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, excludedReason, eligible,
+    defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, excludedReason, eligible,
     validate, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
     summarizeState, backupFileName, compareBackup, hashString, pushHistory,
     b64encodeUtf8, b64decodeUtf8, GhError, ghValidate, ghGet, ghPut };
@@ -1239,7 +1245,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       </tbody>
     </table>
   </div>
-  <p><b>ความเป็นธรรม:</b> ตัวสร้างตารางเกลี่ย<b>จำนวนเวรสะสมทั้งเทอม</b>ก่อน แล้วจึงเกลี่ย<b>เวรวันหยุด</b> (คืนเสาร์ คืนอาทิตย์ คืนวันหยุดนักขัตฤกษ์) · ดู<b>สมุดสะสมเวร</b>ที่แท็บสรุป และแนบไปกับรูปตาราง/หน้าพิมพ์ได้</p>
+  <p><b>ความเป็นธรรม:</b> ตัวสร้างตารางเกลี่ย<b>จำนวนเวรสะสมทั้งเทอม</b>ก่อน แล้วจึงเกลี่ย<b>เวรวันหยุด</b> (คืนเสาร์ คืนอาทิตย์ คืนวันหยุดนักขัตฤกษ์) · นับตาม<b>ตารางที่ประกาศ</b> การสลับ/รับเวรแทนกันหลังประกาศไม่ทำให้ยอดเกลี่ยเดือนถัดไปเพี้ยน (ค่าตอบแทนยังจ่ายตามคนที่อยู่เวรจริง) · ดู<b>สมุดสะสมเวร</b>ที่แท็บสรุป และแนบไปกับรูปตาราง/หน้าพิมพ์ได้</p>
   <p>ช่วงที่ครูหลายคนติดภารกิจ ระบบ<b>ไม่ผ่อนกติกาเอง</b> คืนที่จัดไม่ได้จะเป็น "รอหัวหน้าหอ" ให้พิจารณาเอง · ครูแจ้งด้วยวาจาได้ ไม่ต้องมีใบ</p>
 </section>
 
@@ -1419,7 +1425,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.13.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.14.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1740,7 +1746,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       (anyTravel ? '<td class="num">' + (r.travel || '–') + '</td>' : '') + '</tr>').join('');
     const sp = (g) => S.GENDER_LABEL[g] + ': เวรรวมต่างกัน ' + f.spread[g].cum + ' · เวรวันหยุดต่างกัน ' + f.spread[g].cumHol;
     return '<div class="card fair"><h2>สมุดสะสมเวร' + (f.term ? ' · เทอม ' + esc(f.term) : '') + '</h2>' +
-      '<p class="muted">' + (f.term ? 'สะสมตั้งแต่ ' + be(f.from) + ' ถึง ' + be(f.to) : 'ยังไม่ได้ตั้งเทอม จึงนับเฉพาะเดือน' + ymLabel(view.ym)) + ' · นับจากตารางจริง (หลังเปลี่ยนเวร) · คืนวันหยุด = คืนวันเสาร์ คืนวันอาทิตย์ และคืนวันหยุดนักขัตฤกษ์</p>' +
+      '<p class="muted">' + (f.term ? 'สะสมตั้งแต่ ' + be(f.from) + ' ถึง ' + be(f.to) : 'ยังไม่ได้ตั้งเทอม จึงนับเฉพาะเดือน' + ymLabel(view.ym)) + ' · นับตามตารางที่ประกาศ (ก่อนสลับเวรหลังประกาศ) เดือนที่ยังไม่ประกาศนับตามตารางปัจจุบัน · คืนวันหยุด = คืนวันเสาร์ คืนวันอาทิตย์ และคืนวันหยุดนักขัตฤกษ์</p>' +
       '<div class="tablewrap"><table><thead><tr><th>ครู</th><th class="num">เดือนนี้</th><th class="num">วันหยุด (เดือนนี้)</th><th class="num">สะสม' + (f.term ? 'ทั้งเทอม' : '') + '</th><th class="num">วันหยุดสะสม</th>' +
       (anyTravel ? '<th class="num">จัดในคืนกลับราชการ</th>' : '') + '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
       // การ์ด (ใช้ตอนพิมพ์ใต้ปฏิทิน): ครูละใบ เดือนนี้ / สะสมทั้งเทอม
