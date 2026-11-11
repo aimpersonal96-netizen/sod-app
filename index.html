@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.11.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.13.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -126,8 +126,9 @@ details.card.legacy:not([open]) > summary h2 { color: var(--muted); }
 .paymode .col, form .col { display: flex; flex-direction: column; gap: 6px; }
 .card h3.sub { font-size: 0.95rem; margin: 4px 0 8px; color: var(--ink-2, inherit); }
 .cell .cf { color: #2F8A62; font-weight: 700; margin-left: 2px; }
-.cfb { align-self: flex-end; margin-top: auto; display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; border-radius: 50%; border: 2px solid #9DB5AA; color: #6B8278; background: #fff; font-size: .9rem; font-weight: 700; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
-.cfb.on { background: #2F8A62; border-color: #2F8A62; color: #fff; }
+.cfb { position: relative; display: inline-flex; align-items: center; justify-content: center; width: 18px; height: 18px; flex: none; border-radius: 50%; border: 1.5px solid #A9BDB3; color: transparent; background: #fff; font-size: .62rem; font-weight: 700; line-height: 1; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.cfb::before { content: ''; position: absolute; inset: -9px; } /* พื้นที่แตะกว้างกว่าวงกลมที่เห็น */
+.cfb.on { background: #2BD07A; border-color: #2BD07A; color: #fff; }
 .cfb:active { transform: scale(.92); }
 .paymode label.chk { min-height: 32px; }
 .hol-table td:first-child, .hol-table td:last-child { white-space: nowrap; }
@@ -158,6 +159,15 @@ details.card.legacy:not([open]) > summary h2 { color: var(--muted); }
 h2.sec { font-size: 1rem; margin: 0 2px 10px; }
 .wk-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 14px; margin-bottom: 6px; scrollbar-width: thin; }
 .wkc { flex: 0 0 150px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 20px; border: 1px solid var(--line-soft); background: var(--surface); box-shadow: var(--shadow); text-align: left; cursor: pointer; font: inherit; color: inherit; }
+.wk-wrap { scroll-margin-top: 84px; }
+.wk-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
+.wk-ctl .btn:disabled { opacity: .45; }
+.wk-go { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .8rem; color: var(--muted); }
+.wk-go input { min-height: 30px; padding: 2px 8px; font-size: .85rem; }
+.wkc.is-focus { box-shadow: 0 0 0 3px #2BD07A, 0 6px 18px rgba(43, 208, 122, .25); }
+.wkc.past { opacity: .82; }
+.wkc.past .wkc-top { filter: saturate(.75); }
+.wkc.is-today { box-shadow: 0 0 0 2px var(--accent), 0 6px 18px rgba(30, 90, 70, .18); }
 .wkc:hover { border-color: var(--accent); }
 .wkc-top { position: relative; display: flex; align-items: center; gap: 10px; height: 76px; padding: 10px 12px; color: #fff; background: linear-gradient(135deg, #2E8B62, #7DD3A8); }
 .wkc-M .wkc-top { background: linear-gradient(135deg, #1E4E8C, #43A5F4 70%, #9AD4FB); }
@@ -206,6 +216,13 @@ button.btn.sm { min-height: 28px; padding: 1px 12px; font-size: .8rem; }
 .cell.blank { border: 0; background: transparent; cursor: default; }
 .cell.off { background: transparent; border-style: dashed; cursor: default; opacity: .65; }
 .cell.sat .num, .cell.sun .num { color: var(--f); font-weight: 700; }
+.cell.lk { background: #ECEBF8; border-color: #B7B3E0; }
+.cell.cfm { border-color: #2BD07A; box-shadow: inset 0 0 0 1px #2BD07A, 0 0 10px rgba(43, 208, 122, .35); }
+.cell.cfm:not(.lk) { background: #F1FCF6; }
+.cell .cfoot { margin-top: auto; display: flex; align-items: center; justify-content: space-between; gap: 2px; padding-top: 2px; }
+.dg .gs { display: none; }
+.lg-sw { display: inline-block; width: 14px; height: 14px; border-radius: 5px; vertical-align: -2px; border: 1.5px solid var(--line); background: var(--field); }
+.lg-sw.lk { background: #ECEBF8; border-color: #B7B3E0; } .lg-sw.cfm { background: #F1FCF6; border-color: #2BD07A; }
 .cell.has-err { border-color: var(--err); box-shadow: inset 0 0 0 1px var(--err); background: var(--err-bg); }
 .cell.has-warn { border-color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); background: var(--warn-bg); }
 .cell .body { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
@@ -305,8 +322,11 @@ button.btn[disabled] { opacity: .5; cursor: not-allowed; }
   .dow .short { display: inline; }
   .cell { min-height: 96px; padding: 3px; border-radius: 10px; gap: 2px; }
   .cell .dn { font-size: .72rem; gap: 2px; }
-  .cell .dg { font-size: .6rem; padding: 0 5px; }
-  .cell .dg i { display: none; }
+  .cell .dg { font-size: .58rem; padding: 0 3px; }
+  .cell .cfoot { gap: 1px; }
+  .cfb { width: 16px; height: 16px; font-size: .56rem; }
+  .cell .dg .gf { display: none; }
+  .cell .dg .gs { display: inline; }
   .gt { font-size: .6rem; padding: 0 5px; }
   .tagx { font-size: .55rem; padding: 0 3px; }
   .mstat { border-radius: 18px; }
@@ -354,7 +374,8 @@ button.btn[disabled] { opacity: .5; cursor: not-allowed; }
   .cell { min-height: 0 !important; height: auto !important; padding: 5px 5px !important; gap: 2px !important; border-radius: 8px !important; border-width: 1px !important; }
   .cell .dn { font-size: 9.5pt !important; }
   .cell .dg { font-size: 7.5pt !important; padding: 0 5px !important; }
-  .cell .dg i { display: inline !important; }
+  .cell .dg .gf { display: inline !important; }
+  .cell .dg .gs { display: none !important; }
   .cell .chips { gap: 2px !important; }
   .chip { font-size: 10pt !important; padding: 1px 6px !important; border-radius: 7px !important; line-height: 1.35; }
   .gt, .tagx { font-size: 7pt !important; padding: 0 5px !important; }
@@ -468,7 +489,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.11.1';
+  const VERSION = '1.13.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1174,7 +1195,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   <ol>
     <li>แท็บ <b>ครู</b>: การ์ดครูแต่ละคนมีปุ่ม <b>ติดราชการ</b> (แดง: กรอกวันไปและวันกลับมาถึง ห้ามจัดตลอดช่วง แล้วระบบเว้นให้พักอีก 1 คืน เลี่ยงก่อน) <b>ป่วย</b> (ม่วง: ห้ามจัดเฉพาะวันที่ครูขอ ไม่เว้นคืนพักต่อให้) และ <b>ติดธุระ</b> (เหลือง: เลี่ยงก่อน จัดหรือสลับได้ถ้าจำเป็น) · ปุ่ม <b>ย้าย</b> ใช้ตอนครูย้ายหอหรือย้ายโรงเรียน ดู "ผลกระทบ" ถ้าขึ้น ✖ แปลว่าคืนนั้นจัดไม่ได้ ต้องพิจารณาเอง</li>
     <li><b>จัดเดือนก่อนหน้าให้เสร็จก่อน</b> (เพื่อต่อชุดชาย/หญิงข้ามเดือนให้ถูก)</li>
-    <li>แท็บ <b>ตาราง</b> → ปุ่ม <b>สร้างตาราง</b> (กดซ้ำ = ลองแบบอื่น) · คืนที่ล็อก <span class="ui-chip">🔒</span> เวรเดี่ยว และคืนที่ยืนยันแล้ว <span class="ui-chip">✔</span> จะไม่ถูกเปลี่ยน</li>
+    <li>แท็บ <b>ตาราง</b> → ปุ่ม <b>สร้างตาราง</b> (กดซ้ำ = ลองแบบอื่น) · คืนที่ล็อก (ช่องโทนม่วงอ่อน) เวรเดี่ยว และคืนที่ยืนยันแล้ว <span class="ui-chip">✔</span> จะไม่ถูกเปลี่ยน</li>
     <li>คืนที่ขึ้น "รอหัวหน้าหอ" หรือสีแดง → แตะคืนนั้นเพื่อเลือกครูเอง · ใช้ <b>สลับครู</b> เพื่อแลกครูระหว่าง 2 คืน</li>
     <li>กด <b>บันทึก</b></li>
     <li>กด <b>ประกาศตาราง</b> (ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง</li>
@@ -1248,7 +1269,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   <h2 id="g-icons">6. สัญลักษณ์บนหน้าจอ</h2>
   <ul>
     <li>หัวการ์ด/ชื่อโทน<span class="tag-blue"><b>ฟ้า</b></span> = ชุดชาย · โทน<span class="tag-pink"><b>ชมพู</b></span> = ชุดหญิง · <span class="tag-gray">เทา</span> = ไม่มีเวร</li>
-    <li><span class="ui-chip">🔒</span> ล็อกคืน (ตัวสร้างไม่แก้) · <span class="ui-chip">✔</span> ยืนยันว่าอยู่จริงแล้ว · <b>เดี่ยว</b> = เวรเดี่ยว · <b>หยุด</b> = คืนวันหยุด · <b>แก้</b> = เปลี่ยนหลังประกาศ</li>
+    <li>ช่อง<b>โทนม่วงอ่อน</b> = ล็อกคืน (ตัวสร้างไม่แก้) · ช่อง<b>กรอบเขียวสว่าง</b> = ยืนยันว่าอยู่เวรจริงแล้ว (วงกลมเล็กมุมล่างขวา แตะเพื่อยืนยัน/ยกเลิก) · <b>กลุ่ม n</b> มุมล่างซ้าย = เวรกลางวันของวันนั้น · <b>เดี่ยว</b> = เวรเดี่ยว · <b>หยุด</b> = คืนวันหยุด · <b>แก้</b> = เปลี่ยนหลังประกาศ</li>
     <li><span class="ui-chip">📝</span> ร่าง · <span class="ui-chip">📣</span> ประกาศแล้ว · <span class="ui-chip">🔒</span> ปิดเดือนแล้ว</li>
     <li><span class="ui-chip">🔔</span> กระดิ่ง = จำนวนรายการที่ต้องดู · แถบเหลือง "มีการแก้ไขที่ยังไม่ได้บันทึก" = ต้องกดบันทึก</li>
   </ul>
@@ -1398,7 +1419,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.11.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.13.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1551,6 +1572,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const body = { schedule: renderSchedule, summary: renderSummary, people: renderPeople, settings: renderSettings, guide: renderGuide }[view.tab]();
     const mismatch = S.VERSION !== APP_VERSION ? '<div class="banner err noprint"><strong>ไฟล์ตัวแอปไม่ตรงกัน</strong><span>core.js เวอร์ชัน ' + S.VERSION + ' แต่ app.js เวอร์ชัน ' + APP_VERSION + ' อัปโหลดไฟล์ให้ครบและเป็นชุดเดียวกัน</span></div>' : '';
     $('#app').innerHTML = mismatch + (view.tab === 'settings' || view.tab === 'guide' ? '' : monthBar(view.tab === 'people' ? 'ครู · ข้อมูลครูและวันที่ไม่ว่าง' : '')) + '<div id="savebar">' + saveBar() + '</div>' + body;
+    { const tr = document.querySelector('.wk-track'), td = tr && (tr.querySelector('.wkc.is-focus') || tr.querySelector('.wkc.is-today') || tr.querySelector('.wkc')); if (td) tr.scrollLeft += td.getBoundingClientRect().left - tr.getBoundingClientRect().left - 28; }
   }
   // บันทึกแบบร่างโดยไม่วาดหน้าใหม่ทั้งหน้า (ใช้กับช่องพิมพ์ข้อความ เพื่อไม่ให้ช่องที่ผู้ใช้แตะต่อหลุดโฟกัส)
   function commitSoft() { write(KEY_DRAFT, JSON.stringify(state)); $('#savebar').innerHTML = saveBar(); $('#hero').innerHTML = heroHtml(); }
@@ -1604,18 +1626,21 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<div class="feat-card feat-' + kind + '"><div class="feat-txt"><span class="feat-brand">🌙 หอฟ้าทะลายโจร</span><strong>' + title + '</strong><span class="feat-sub">' + sub + '</span>' + b + '</div>' + featArt(kind, i) + '</div>').join('') + '</div>' +
       (slides.length > 1 ? '<div class="dots">' + slides.map((x, i) => '<button class="dot-btn" data-action="feat-dot" data-i="' + i + '" aria-label="การ์ดที่ ' + (i + 1) + '"' + (i ? '' : ' aria-current="true"') + '></button>').join('') + '</div>' : '') + '</div>';
   }
-  // แถวการ์ดเลื่อนแนวนอน: เวร 7 คืนข้างหน้า (นับจากวันนี้ ไม่ขึ้นกับเดือนที่กำลังดู)
+  // แถวการ์ดเลื่อนแนวนอน (ที่แก้ไขหลัก): ปกติ = เมื่อคืน · คืนนี้ · ล่วงหน้า 5 คืน · แตะวันในตารางเดือน/เลือกวันที่/กด ◀ ▶ = ย้ายหน้าต่าง 7 คืนไปเริ่มที่วันนั้นลบ 1 (view.focus)
   function weekHtml() {
-    const t = localToday(), days = S.range(t, S.addDays(t, 6));
+    const t = localToday(), f = view.focus || t, days = S.range(S.addDays(f, -1), S.addDays(f, 5));
     const genders = S.planGenders(state, days.filter((d) => S.isDutyNight(state, d)));
     const cards = days.map((d) => {
-      const top = '<span class="wkc-top"><b>' + Number(d.slice(8)) + '</b><span>' + S.THAI_DOW[S.dow(d)] + '<br>' + S.SHORT_MONTH[Number(d.slice(5, 7)) - 1] + '</span>' + (d === t ? '<em>คืนนี้</em>' : '') + '</span>';
-      if (!S.isDutyNight(state, d)) return '<div class="wkc off">' + top + '<span class="wkc-bot"><span class="muted">ไม่มีเวร</span></span></div>';
+      const top = '<span class="wkc-top"><b>' + Number(d.slice(8)) + '</b><span>' + S.THAI_DOW[S.dow(d)] + '<br>' + S.SHORT_MONTH[Number(d.slice(5, 7)) - 1] + '</span>' + (d === t ? '<em>คืนนี้</em>' : d === S.addDays(t, -1) ? '<em>เมื่อคืน</em>' : d < t ? '<em>ผ่านแล้ว</em>' : '') + '</span>';
+      if (!S.isDutyNight(state, d)) return '<div class="wkc off' + (d < t ? ' past' : '') + (d === t ? ' is-today' : '') + (view.focus && d === f ? ' is-focus' : '') + '">' + top + '<span class="wkc-bot"><span class="muted">ไม่มีเวร</span></span></div>';
       const ns = state.schedule[d] || [], g = ns.length ? (S.nightGender(state, d) || genders[d]) : genders[d];
-      return '<button class="wkc wkc-' + g + '" data-action="edit" data-date="' + d + '">' + top + '<span class="wkc-bot"><span class="wkc-tags">' + gtag(g) + '<span class="wkc-dg">กลุ่ม ' + dgText(d) + '</span>' + (S.holidayName(state, d) ? '<span class="tagx hol">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (state.locked[d] ? ' 🔒' : '') + (state.confirmed[d] ? ' ✔' : '') + '</span>' +
+      return '<button class="wkc wkc-' + g + (d < t ? ' past' : '') + (d === t ? ' is-today' : '') + (view.focus && d === f ? ' is-focus' : '') + '" data-action="edit" data-date="' + d + '">' + top + '<span class="wkc-bot"><span class="wkc-tags">' + gtag(g) + '<span class="wkc-dg">กลุ่ม ' + dgText(d) + '</span>' + (S.holidayName(state, d) ? '<span class="tagx hol">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (state.locked[d] ? ' 🔒' : '') + (state.confirmed[d] ? ' ✔' : '') + '</span>' +
         (ns.length ? ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') : '<span class="pend">รอหัวหน้าหอ</span>') + '</span></button>';
     }).join('');
-    return '<div class="noprint"><h2 class="sec">เวร 7 คืนข้างหน้า</h2><div class="wk-track">' + cards + '</div></div>';
+    const sub = view.focus ? be(days[0]) + ' – ' + be(days[6]) : 'เมื่อคืน · คืนนี้ · ล่วงหน้า 5 คืน';
+    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button>' +
+      '<label class="wk-go">ไปที่วันที่<input type="date" data-role="wkgo" value="' + (view.focus || t) + '"></label></div>';
+    return '<div class="noprint wk-wrap" id="wkStrip"><h2 class="sec">เวร 7 คืน <span class="muted" style="font-weight:400;font-size:.8rem">' + sub + ' · แตะการ์ดเพื่อแก้ไข</span></h2>' + ctl + '<div class="wk-track">' + cards + '</div></div>';
   }
 
   function monthBar(title) {
@@ -1667,8 +1692,11 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const cfBtn = (d, ns) => (!ns.length || d > upto ? '' : '<span class="cfb noprint' + (state.confirmed[d] ? ' on' : '') + '" role="button" tabindex="0" data-action="confirm-night" data-date="' + d + '" aria-label="' + (state.confirmed[d] ? 'ยืนยันอยู่เวรจริงแล้ว แตะเพื่อยกเลิก' : 'แตะเพื่อยืนยันว่าอยู่เวรจริง') + '">' + (state.confirmed[d] ? '✔' : '○') + '</span>');
     nights.forEach((d) => {
       const w = S.dow(d), cls = w === 6 ? ' sat' : w === 0 ? ' sun' : '';
-      const head = '<span class="dn"><span class="num">' + Number(d.slice(8)) + '<span class="wk">' + S.THAI_DOW[w] + '</span></span><span class="meta"><span class="dg"><i>กลุ่ม </i>' + dgText(d) + '</span>' + (state.locked[d] ? ' 🔒' : '') + '</span></span>';
-      if (!S.isDutyNight(state, d)) { cells += '<div class="cell off' + cls + '">' + head + '<span class="body"><span class="muted">ไม่มีเวร</span></span></div>'; return; }
+      const head = '<span class="dn"><span class="num">' + Number(d.slice(8)) + '<span class="wk">' + S.THAI_DOW[w] + '</span></span></span>';
+      // ท้ายช่อง: เลขกลุ่มเวรกลางวัน (ซ้าย) กับปุ่มยืนยัน (ขวา) แยกจากเลขวันที่ที่หัวช่อง · ล็อก = โทนสีช่อง (lk) · ยืนยัน = กรอบเขียวสว่าง (cfm)
+      const foot = (ns) => '<span class="cfoot"><span class="dg" title="เวรกลางวันกลุ่ม ' + dgText(d) + '"><i class="gf">กลุ่ม </i><i class="gs">ก.</i>' + dgText(d) + '</span>' + cfBtn(d, ns) + '</span>';
+      const tone = (state.locked[d] ? ' lk' : '') + (state.confirmed[d] ? ' cfm' : '');
+      if (!S.isDutyNight(state, d)) { cells += '<div class="cell off' + cls + '">' + head + '<span class="body"><span class="muted">ไม่มีเวร</span></span>' + foot([]) + '</div>'; return; }
       const ns = state.schedule[d] || [];
       const g = ns.length ? (S.nightGender(state, d) || genders[d]) : genders[d];
       const b = by[d], changed = (monthInfo(view.ym).changes || []).some((c) => c.date === d);
@@ -1677,7 +1705,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       const hn = S.holidayName(state, d);
       const tags = gtag(g) + (hn ? '<span class="tagx hol" title="' + esc(hn) + '">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (changed ? '<span class="tagx chg noprint" title="เปลี่ยนหลังประกาศ">แก้</span>' : '');
       const tip = [hn].concat(b ? b.msgs : []).filter(Boolean);
-      cells += '<button class="cell' + cls + (hn ? ' hol' : '') + flag + '" data-action="edit" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + cfBtn(d, ns) + '</span></button>';
+      cells += '<button class="cell' + cls + (hn ? ' hol' : '') + tone + flag + '" data-action="focus-day" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + '</span>' + foot(ns) + '</button>';
     });
 
     const riskHtml = risk.length ? '<div class="card noprint" id="risk"><h2>ช่วงเสี่ยง (ครูไม่ว่างทำให้ชุดเหลือน้อย)</h2><ul class="issues">' +
@@ -1694,10 +1722,10 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       : mi.announcedAt ? '<div class="mstat noprint on"><span>📣 <b>ประกาศแล้ว</b> ' + dt(mi.announcedAt) + ' · เปลี่ยนหลังประกาศ ' + nChg + ' ครั้ง (ระบบบันทึกให้)</span><button class="btn sm" data-action="tab" data-tab="summary">ดูบันทึก</button></div>'
       : '<div class="mstat noprint"><span>📝 <b>ร่าง</b> · ยังไม่ประกาศ</span><button class="btn sm primary" data-action="announce">ประกาศตาราง</button></div>';
     return '<div class="quick noprint">' + qa('generate', 'sparkle', 'สร้างตาราง', 'qa-main') + qa('swap-open', 'swap', 'สลับครู') + qa('share', 'send', 'ส่ง LINE') + qa('more', 'more', 'เพิ่มเติม') + '</div>' + status +
-      '<p class="muted noprint hint-line">แตะที่วันเพื่อแก้ไขหรือล็อกคืน · ตัวสร้างอัตโนมัติจะไม่แตะคืนที่ล็อก และไม่ผ่อนเงื่อนไขเอง คืนที่จัดไม่ได้จะเป็น "รอหัวหน้าหอ"</p>' + note +
+      '<p class="muted noprint hint-line">แตะที่วันในตาราง = ไปที่การ์ดของวันนั้นด้านบน แล้วแตะการ์ดเพื่อแก้ไขหรือล็อกคืน · ตัวสร้างอัตโนมัติจะไม่แตะคืนที่ล็อก และไม่ผ่อนเงื่อนไขเอง คืนที่จัดไม่ได้จะเป็น "รอหัวหน้าหอ"</p>' + note +
       featHtml(total, errN, pendN, risk.length) + weekHtml() + riskHtml +
       '<div class="card"><div class="print-title"><h2>ตารางเวรหอนอน หอฟ้าทะลายโจร · ' + ymLabel(view.ym) + '</h2></div><div class="grid">' + cells + '</div>' +
-      '<div class="legend">' + gtag('M') + ' ชุดชาย ' + gtag('F') + ' ชุดหญิง · "กลุ่ม n" = เวรกลางวันของวันนั้น · ' + S.activeStaff(state).map((s) => '<span class="chip" style="display:inline-block;' + chipStyle(s.name) + '">ครู' + esc(s.name) + '</span>').join(' ') + '</div></div>' +
+      '<div class="legend">' + gtag('M') + ' ชุดชาย ' + gtag('F') + ' ชุดหญิง · "กลุ่ม n" (มุมล่างซ้ายของช่อง) = เวรกลางวันของวันนั้น · <span class="lg-sw lk"></span> ล็อกคืน · <span class="lg-sw cfm"></span> ยืนยันอยู่เวรจริงแล้ว · ' + S.activeStaff(state).map((s) => '<span class="chip" style="display:inline-block;' + chipStyle(s.name) + '">ครู' + esc(s.name) + '</span>').join(' ') + '</div></div>' +
       fairnessCard() + issuesHtml;
   }
 
@@ -2479,6 +2507,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         if (confirm('ยกเลิกการแก้ไขทั้งหมดตั้งแต่บันทึกครั้งล่าสุดหรือไม่?')) { state = normalize(JSON.parse(savedJson)); commit(); }
         break;
       case 'edit': openDay(el.dataset.date); break;
+      case 'focus-day': { view.focus = el.dataset.date; render(); const w = document.getElementById('wkStrip'); if (w) w.scrollIntoView({ behavior: 'smooth', block: 'start' }); break; }
+      case 'wk-shift': view.focus = S.addDays(view.focus || localToday(), Number(el.dataset.n)); render(); break;
+      case 'wk-today': view.focus = null; render(); break;
       case 'dlg-cancel': dlg().close(); break;
       case 'day-clear': { const rs = $('#dlg input[name=reason]'); pendingReason = rs ? rs.value.trim() : ''; delete state.schedule[el.dataset.date]; delete state.locked[el.dataset.date]; delete state.single[el.dataset.date]; dlg().close(); commit(); break; }
       case 'day-save': {
@@ -2687,6 +2718,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   document.addEventListener('change', (ev) => {
     const t = ev.target;
+    if (t.dataset && t.dataset.role === 'wkgo') { if (S.isIso(t.value)) { view.focus = t.value; view.ym = S.monthOf(t.value); render(); } return; }
     if (t.id === 'shareFair') { const el = $('#shareNote'); if (el) { meta.shareNote = el.value; saveMeta(); } view.shareFair = t.checked; openShare(); return; }
     if (t.id === 'shareNote') { meta.shareNote = t.value; saveMeta(); return; }
     if (t.closest && t.closest('form[data-form=day]') && (t.name === 'n' || t.name === 'single')) { refreshDayPreview(); return; }
