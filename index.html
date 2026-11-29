@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.14.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.16.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -96,6 +96,7 @@ button:focus-visible, input:focus-visible, select:focus-visible, .cell:focus-vis
 .tagrow { display: flex; flex-wrap: wrap; gap: 3px; align-items: center; }
 .tagx { display: inline-block; padding: 0 6px; border-radius: 999px; font-size: .68rem; font-weight: 700; background: #FFF1D6; color: #8A5200; }
 .tagx.chg { background: #E7EEF9; color: #2B4C8C; }
+.tagx.ack { background: #E8F3EC; color: #1F6B47; }
 .tagx.hol { background: var(--f-bg); color: var(--f); }
 .cell.hol .num { color: var(--f); font-weight: 700; }
 /* วันไม่ว่าง / คืนกลับจากราชการ (แท็บครู) */
@@ -467,6 +468,11 @@ button.btn.st-gray { background: var(--na-bg); color: #4B5A54; }
 .pc-legend .blk { width: 14px; height: 14px; flex: none; margin: 0 4px 0 10px; vertical-align: -2px; --tc: #3E9A74; }
 button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF0; }
 .c-purple { color: #4B35A0; }
+
+/* รับทราบการเตือน (1.16.0) */
+.btn.mini { min-height: 32px; padding: 4px 12px; font-size: .8rem; flex: none; }
+.issues li.ackd { background: var(--field); border-color: var(--line-soft); opacity: .85; }
+#acked > summary { cursor: pointer; list-style: none; }
 </style>
 </head>
 <body>
@@ -489,7 +495,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.14.0';
+  const VERSION = '1.16.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -559,7 +565,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       payroll: {},                   // { 'yyyy-mm': ยอดการเงิน }
       // วิธีคิดค่าตอบแทน (หอลงมติ): 'equal' = หารเท่ากัน (ยอด ÷ คืน ÷ 2) · 'rate' = ตามระเบียบการเงิน (ต่อคืน: ธรรมดา weekday วันหยุด holiday แบ่งคนละครึ่ง)
       // mode ที่นี่ = ค่าตั้งต้นของเดือนที่ยังไม่ได้เลือก · แต่ละเดือนเลือกเองได้ใน months[ym].pay.mode · ปิดเดือนแล้วเก็บอัตราไว้ด้วย จึงไม่เปลี่ยนตามภายหลัง
-      pay: { mode: 'equal', weekday: 200, holiday: 420 }
+      pay: { mode: 'equal', weekday: 200, holiday: 420 },
+      acks: {}                       // { กุญแจการเตือน: { at: ISO, note } } รับทราบการเตือนแล้ว (ไม่เปลี่ยนกติกา แค่ซ่อนจากรายการ)
     };
   }
 
@@ -614,7 +621,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     o.payer = Object.assign({ prefix: '', fullName: '' }, o.payer);
     o.single = o.single || {}; o.months = o.months || {}; o.confirmed = o.confirmed || {};
     o.pay = Object.assign({ mode: 'equal', weekday: 200, holiday: 420 }, o.pay);
-    o.terms = Array.isArray(o.terms) ? o.terms : []; o.holidays = o.holidays || {}; o.travel = o.travel || {}; o.errand = o.errand || {}; o.sick = o.sick || {};
+    o.terms = Array.isArray(o.terms) ? o.terms : []; o.holidays = o.holidays || {}; o.travel = o.travel || {}; o.errand = o.errand || {}; o.sick = o.sick || {}; o.acks = o.acks || {};
     if (o.version === undefined || o.version < SCHEMA) o.version = SCHEMA;
     return o;
   }
@@ -706,6 +713,21 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       });
     });
     return issues;
+  }
+
+  // ---------- รับทราบการเตือน (acks) ----------
+  // กุญแจผูกกับ วันที่ + กติกา + ชื่อครู + ข้อความ: ถ้าแก้เวรจนการเตือนเปลี่ยน กุญแจเปลี่ยน การเตือนจึงกลับมาเอง
+  const ackKey = (i) => [i.date, i.rule, (i.names || []).join('+'), i.msg].join('|');
+  // "รอหัวหน้าหอ" (คืนยังไม่มีครู) ไม่ใช่การผิดกติกาที่อนุญาตได้ จึงรับทราบไม่ได้
+  const ackable = (i) => i.level !== 'info' && !(i.rule === 'P' && !(i.names || []).length);
+  // แยกการเตือนเป็น open (ยังต้องดู) กับ acked (รับทราบแล้ว มี .ack = { at, note })
+  function validateAck(state, from, to) {
+    const acks = state.acks || {}, open = [], acked = [];
+    validate(state, from, to).forEach((i) => {
+      const a = ackable(i) ? acks[ackKey(i)] : null;
+      if (a) acked.push(Object.assign({}, i, { key: ackKey(i), ack: a })); else open.push(Object.assign({}, i, { key: ackKey(i) }));
+    });
+    return { open, acked };
   }
 
   // ---------- สรุปรายเดือนและค่าตอบแทน ----------
@@ -1156,7 +1178,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   return { VERSION, SCHEMA, isSupportedVersion, migrate, THAI_DOW, THAI_MONTH, SHORT_MONTH, GENDER_LABEL, GENDER_SHORT,
     parse, fmt, addDays, diffDays, dow, range, isIso, monthOf, monthRange, addMonth,
     defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, excludedReason, eligible,
-    validate, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
+    validate, ackKey, ackable, validateAck, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
     summarizeState, backupFileName, compareBackup, hashString, pushHistory,
     b64encodeUtf8, b64decodeUtf8, GhError, ghValidate, ghGet, ghPut };
 });
@@ -1203,6 +1225,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li><b>จัดเดือนก่อนหน้าให้เสร็จก่อน</b> (เพื่อต่อชุดชาย/หญิงข้ามเดือนให้ถูก)</li>
     <li>แท็บ <b>ตาราง</b> → ปุ่ม <b>สร้างตาราง</b> (กดซ้ำ = ลองแบบอื่น) · คืนที่ล็อก (ช่องโทนม่วงอ่อน) เวรเดี่ยว และคืนที่ยืนยันแล้ว <span class="ui-chip">✔</span> จะไม่ถูกเปลี่ยน</li>
     <li>คืนที่ขึ้น "รอหัวหน้าหอ" หรือสีแดง → แตะคืนนั้นเพื่อเลือกครูเอง · ใช้ <b>สลับครู</b> เพื่อแลกครูระหว่าง 2 คืน</li>
+    <li>คืนที่ผิดกติกาแต่<b>คุณอนุญาตแล้ว</b> → กด <b>รับทราบ</b> ในการ์ด "รายการที่ต้องดู" (รายข้อ หรือ "รับทราบทั้งหมด") ใส่เหตุผลหรือไม่ก็ได้ · ข้อที่รับทราบจะย้ายไป "รับทราบแล้ว" และไม่นับในตัวเลขเตือน · ถ้าแก้เวรจนการเตือนเปลี่ยน จะเตือนใหม่เอง · กดยกเลิกได้</li>
     <li>กด <b>บันทึก</b></li>
     <li>กด <b>ประกาศตาราง</b> (ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง</li>
     <li>ปุ่ม <b>ส่ง LINE</b> → ตรวจรูปและข้อความ → <b>แชร์รูป + ข้อความ</b> → เลือกกลุ่ม LINE แล้วกดส่งเอง</li>
@@ -1425,7 +1448,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.14.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.16.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1440,7 +1463,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     st.noDuty = st.noDuty || [];
     st.payer = Object.assign({ prefix: '', fullName: '' }, st.payer);
     st.single = st.single || {}; st.months = st.months || {}; st.confirmed = st.confirmed || {};
-    st.terms = Array.isArray(st.terms) ? st.terms : []; st.holidays = st.holidays || {}; st.travel = st.travel || {}; st.errand = st.errand || {};
+    st.terms = Array.isArray(st.terms) ? st.terms : []; st.holidays = st.holidays || {}; st.travel = st.travel || {}; st.errand = st.errand || {}; st.acks = st.acks || {};
     st.pay = Object.assign({ mode: 'equal', weekday: 200, holiday: 420 }, st.pay);
     delete st.exportedAt; delete st.appVersion; // ฟิลด์ที่มีเฉพาะในไฟล์สำรอง/GitHub
     return st;
@@ -1496,7 +1519,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   // รายการผิดเงื่อนไข (error) ทั้งหมดของทุกเดือนที่มีตาราง ใช้เตือนก่อนบันทึก ไม่บล็อก
   function stateErrors() {
     const ds = Object.keys(state.schedule).filter((d) => (state.schedule[d] || []).length).sort();
-    return ds.length ? S.validate(state, ds[0], ds[ds.length - 1]).filter((i) => i.level === 'error') : [];
+    return ds.length ? S.validateAck(state, ds[0], ds[ds.length - 1]).open.filter((i) => i.level === 'error') : [];
   }
   const hasData = () => Object.keys(state.schedule).some((d) => (state.schedule[d] || []).length);
   const unbacked = () => hasData() && S.hashString(JSON.stringify(state)) !== meta.lastBackupHash;
@@ -1585,7 +1608,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   // หัวแอป: ทักทาย + กระดิ่ง (จำนวนรายการที่ต้องดูของเดือน) · ตัวเลขใหญ่ = คืนที่จัดครบ 2 คน / คืนเวรทั้งเดือน · แถวเวรคืนนี้
   function heroHtml() {
-    const { start, end } = monthRange(), issues = S.validate(state, start, end), c = monthCounts(issues);
+    const { start, end } = monthRange(), issues = S.validateAck(state, start, end).open, c = monthCounts(issues);
     const alerts = issues.filter((i) => i.level !== 'info').length + S.capacityWarnings(state, view.ym).length;
     const st = S.monthStats(state, view.ym), done = st.nights - st.pending.length;
     const pill = !st.nights ? '' : isClosed(view.ym) ? '<span class="pill">🔒 ปิดเดือนแล้ว</span>' : c.errN ? '<span class="pill pill-err">ผิด ' + c.errN + '</span>'
@@ -1676,8 +1699,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   function renderSchedule() {
     const { start, end } = monthRange();
-    const issues = S.validate(state, start, end);
-    const by = issuesByDate(issues);
+    const va = S.validateAck(state, start, end), issues = va.open, ackedList = va.acked;
+    const by = issuesByDate(issues), ackBy = {};
+    ackedList.forEach((i) => { (ackBy[i.date] = ackBy[i.date] || []).push(i.rule + ': ' + i.msg); });
     const { errN, pendN } = monthCounts(issues);
     const risk = S.capacityWarnings(state, view.ym);
     const nights = S.range(start, end);
@@ -1709,16 +1733,20 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       const flag = b ? (b.level === 'error' ? ' has-err' : ' has-warn') : '';
       const inner = ns.length ? '<span class="chips">' + ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') + '</span>' : '<span class="pend">รอหัวหน้าหอ</span>';
       const hn = S.holidayName(state, d);
-      const tags = gtag(g) + (hn ? '<span class="tagx hol" title="' + esc(hn) + '">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (changed ? '<span class="tagx chg noprint" title="เปลี่ยนหลังประกาศ">แก้</span>' : '');
-      const tip = [hn].concat(b ? b.msgs : []).filter(Boolean);
-      cells += '<button class="cell' + cls + (hn ? ' hol' : '') + tone + flag + '" data-action="focus-day" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + '</span>' + foot(ns) + '</button>';
+      const tags = gtag(g) + (hn ? '<span class="tagx hol" title="' + esc(hn) + '">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (changed ? '<span class="tagx chg noprint" title="เปลี่ยนหลังประกาศ">แก้</span>' : '') + (ackBy[d] ? '<span class="tagx ack noprint" title="รับทราบการเตือนแล้ว">ทราบ</span>' : '');
+      const tip = [hn].concat(b ? b.msgs : [], (ackBy[d] || []).map((m) => 'รับทราบแล้ว · ' + m)).filter(Boolean);
+      cells += '<button class="cell' + cls + (hn ? ' hol' : '') + tone + flag + '" data-action="edit" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + '</span>' + foot(ns) + '</button>';
     });
 
     const riskHtml = risk.length ? '<div class="card noprint" id="risk"><h2>ช่วงเสี่ยง (ครูไม่ว่างทำให้ชุดเหลือน้อย)</h2><ul class="issues">' +
       risk.map((r) => '<li class="' + (r.level === 'error' ? 'error' : 'warn') + '" data-action="edit" data-date="' + r.date + '" tabindex="0"><span class="rule">' + (r.level === 'error' ? '✖' : '⚠') + '</span><span><strong>' + be(r.date) + '</strong> · ' + esc(r.msg) + '</span></li>').join('') + '</ul></div>' : '';
     const list = issues.filter((i) => i.level !== 'info');
-    const issuesHtml = list.length ? '<div class="card noprint" id="issues"><h2>รายการที่ต้องดู (' + list.length + ')</h2><ul class="issues">' +
-      list.map((i) => '<li class="' + i.level + '" data-action="edit" data-date="' + i.date + '" tabindex="0"><span class="rule">' + i.rule + '</span><span><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '</span></li>').join('') + '</ul></div>' : '';
+    const nAck = list.filter(S.ackable).length;
+    const ackBtn = (i) => S.ackable(i) ? '<button class="btn mini ack-btn" type="button" data-action="ack-open" data-key="' + esc(i.key) + '">รับทราบ</button>' : '';
+    const issuesHtml = list.length ? '<div class="card noprint" id="issues"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">รายการที่ต้องดู (' + list.length + ')</h2>' + (nAck ? '<button class="btn mini" type="button" data-action="ack-open" data-key="*">รับทราบทั้งหมด (' + nAck + ')</button>' : '') + '</div><ul class="issues" style="margin-top:10px">' +
+      list.map((i) => '<li class="' + i.level + '" data-action="edit" data-date="' + i.date + '" tabindex="0"><span class="rule">' + i.rule + '</span><span style="flex:1"><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '</span>' + ackBtn(i) + '</li>').join('') + '</ul></div>' : '';
+    const ackedHtml = ackedList.length ? '<details class="card noprint" id="acked"><summary><strong>รับทราบแล้ว (' + ackedList.length + ')</strong> <span class="muted">· ไม่นับในตัวเลขเตือน</span></summary><ul class="issues" style="margin-top:10px">' +
+      ackedList.map((i) => '<li class="ackd" data-action="edit" data-date="' + i.date + '" tabindex="0"><span class="rule">' + i.rule + '</span><span style="flex:1"><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '<br><span class="muted">รับทราบ ' + dt(i.ack.at) + (i.ack.note ? ' · ' + esc(i.ack.note) : '') + '</span></span><button class="btn mini" type="button" data-action="ack-undo" data-key="' + esc(i.key) + '">ยกเลิก</button></li>').join('') + '</ul></details>' : '';
 
     const total = nights.filter((d) => S.isDutyNight(state, d)).length;
 
@@ -1728,11 +1756,11 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       : mi.announcedAt ? '<div class="mstat noprint on"><span>📣 <b>ประกาศแล้ว</b> ' + dt(mi.announcedAt) + ' · เปลี่ยนหลังประกาศ ' + nChg + ' ครั้ง (ระบบบันทึกให้)</span><button class="btn sm" data-action="tab" data-tab="summary">ดูบันทึก</button></div>'
       : '<div class="mstat noprint"><span>📝 <b>ร่าง</b> · ยังไม่ประกาศ</span><button class="btn sm primary" data-action="announce">ประกาศตาราง</button></div>';
     return '<div class="quick noprint">' + qa('generate', 'sparkle', 'สร้างตาราง', 'qa-main') + qa('swap-open', 'swap', 'สลับครู') + qa('share', 'send', 'ส่ง LINE') + qa('more', 'more', 'เพิ่มเติม') + '</div>' + status +
-      '<p class="muted noprint hint-line">แตะที่วันในตาราง = ไปที่การ์ดของวันนั้นด้านบน แล้วแตะการ์ดเพื่อแก้ไขหรือล็อกคืน · ตัวสร้างอัตโนมัติจะไม่แตะคืนที่ล็อก และไม่ผ่อนเงื่อนไขเอง คืนที่จัดไม่ได้จะเป็น "รอหัวหน้าหอ"</p>' + note +
+      '<p class="muted noprint hint-line">แตะที่วันในตาราง = เปิดหน้าต่างแก้ไขหรือล็อกคืนนั้นทันที · ตัวสร้างอัตโนมัติจะไม่แตะคืนที่ล็อก และไม่ผ่อนเงื่อนไขเอง คืนที่จัดไม่ได้จะเป็น "รอหัวหน้าหอ"</p>' + note +
       featHtml(total, errN, pendN, risk.length) + weekHtml() + riskHtml +
       '<div class="card"><div class="print-title"><h2>ตารางเวรหอนอน หอฟ้าทะลายโจร · ' + ymLabel(view.ym) + '</h2></div><div class="grid">' + cells + '</div>' +
       '<div class="legend">' + gtag('M') + ' ชุดชาย ' + gtag('F') + ' ชุดหญิง · "กลุ่ม n" (มุมล่างซ้ายของช่อง) = เวรกลางวันของวันนั้น · <span class="lg-sw lk"></span> ล็อกคืน · <span class="lg-sw cfm"></span> ยืนยันอยู่เวรจริงแล้ว · ' + S.activeStaff(state).map((s) => '<span class="chip" style="display:inline-block;' + chipStyle(s.name) + '">ครู' + esc(s.name) + '</span>').join(' ') + '</div></div>' +
-      fairnessCard() + issuesHtml;
+      fairnessCard() + issuesHtml + ackedHtml;
   }
 
   // วันที่ (เลขวัน) ที่ครูขึ้นเวรในเดือนที่กำลังดู
@@ -1831,6 +1859,21 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<div class="row noprint"><button class="btn" data-action="export-pay">ส่งออก CSV</button><button class="btn" data-action="print">พิมพ์ / PDF</button></div></div>' +
       '<div class="only-print">' + fairnessCard() + '</div>' + monthCard() + receiptCard(p) + receiptDoc(p);
   }
+  // รับทราบการเตือน: เลือกรายข้อ (key) หรือทั้งหมด ('*') ใส่เหตุผลหรือไม่ก็ได้
+  let ackKeys = [];
+  function openAck(key) {
+    const { start, end } = monthRange(), open = S.validateAck(state, start, end).open.filter(S.ackable);
+    const items = key === '*' ? open : open.filter((i) => i.key === key);
+    if (!items.length) { toast('ไม่พบรายการเตือนนี้แล้ว'); return; }
+    ackKeys = items.map((i) => i.key);
+    dlg().innerHTML = '<form method="dialog" data-form="ack"><h3>รับทราบการเตือน ' + items.length + ' รายการ</h3>' +
+      '<p class="muted" style="margin:0">รับทราบ = หัวหน้าหออ่านแล้วและอนุญาต ระบบจะซ่อนออกจากรายการและตัวเลขเตือน (ไม่แก้ตารางและไม่เปลี่ยนกติกา) ถ้าแก้เวรจนการเตือนเปลี่ยน จะกลับมาเตือนเอง</p>' +
+      '<ul class="issues" style="margin:10px 0;max-height:34vh;overflow:auto">' + items.map((i) => '<li class="' + i.level + '"><span class="rule">' + i.rule + '</span><span><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '</span></li>').join('') + '</ul>' +
+      '<label class="f">เหตุผล (ไม่บังคับ)<input type="text" name="acknote" maxlength="200" placeholder="เช่น ครูติดเงื่อนไข อนุญาตแล้ว"></label>' +
+      '<div class="actions"><button class="btn" type="button" data-action="dlg-cancel">ยกเลิก</button><button class="btn primary" type="submit" data-action="ack-do">รับทราบ</button></div></form>';
+    dlg().showModal();
+  }
+
   // ปิดเดือน: เลือกวิธีจ่ายของเดือนนี้ (เห็นยอดทั้งสองแบบ) แล้วจดวิธีและอัตราไว้กับเดือน
   function openClose() {
     const p = S.payroll(state, view.ym), pe = payAs('equal'), pr = payAs('rate');
@@ -2517,6 +2560,14 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       case 'wk-shift': view.focus = S.addDays(view.focus || localToday(), Number(el.dataset.n)); render(); break;
       case 'wk-today': view.focus = null; render(); break;
       case 'dlg-cancel': dlg().close(); break;
+      case 'ack-open': openAck(el.dataset.key); break;
+      case 'ack-do': {
+        ev.preventDefault();
+        const note = (($('#dlg input[name=acknote]') || {}).value || '').trim().slice(0, 200), at = new Date().toISOString();
+        ackKeys.forEach((k) => { state.acks[k] = { at, note }; });
+        const n = ackKeys.length; ackKeys = []; dlg().close(); commit(); toast('รับทราบ ' + n + ' รายการแล้ว อย่าลืมกด "บันทึก"'); break;
+      }
+      case 'ack-undo': delete state.acks[el.dataset.key]; commit(); toast('ยกเลิกการรับทราบแล้ว การเตือนกลับมา'); break;
       case 'day-clear': { const rs = $('#dlg input[name=reason]'); pendingReason = rs ? rs.value.trim() : ''; delete state.schedule[el.dataset.date]; delete state.locked[el.dataset.date]; delete state.single[el.dataset.date]; dlg().close(); commit(); break; }
       case 'day-save': {
         ev.preventDefault();
@@ -2555,7 +2606,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         if (confirm('ล้างทุกคืนที่ไม่ได้ล็อกในเดือนนี้หรือไม่? (คืนที่ล็อกและเวรเดี่ยวไม่ถูกล้าง)')) { const { start, end } = monthRange(); pendingReason = 'ล้างคืนที่ไม่ล็อก'; S.range(start, end).forEach((d) => { if (!state.locked[d] && !state.single[d] && !state.confirmed[d]) delete state.schedule[d]; }); commit(); }
         break;
       case 'announce': {
-        const { start, end } = monthRange(), errs = S.validate(state, start, end).filter((i) => i.level === 'error').length;
+        const { start, end } = monthRange(), errs = S.validateAck(state, start, end).open.filter((i) => i.level === 'error').length;
         const empty = S.range(start, end).filter((d) => S.isDutyNight(state, d) && !(state.schedule[d] || []).length).length;
         if (!confirm('ประกาศตาราง' + ymLabel(view.ym) + '?\nระบบจะเก็บสำเนาตารางตอนนี้ และบันทึกทุกการเปลี่ยนเวรหลังจากนี้' + (errs ? '\n⚠ ยังมีรายการผิดเงื่อนไข ' + errs + ' รายการ' : '') + (empty ? '\n⚠ ยังไม่มีครู ' + empty + ' คืน' : ''))) break;
         const ann = {}; S.range(start, end).forEach((d) => { if ((state.schedule[d] || []).length) ann[d] = state.schedule[d].slice(); });
