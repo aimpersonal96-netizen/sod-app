@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.16.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.16.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -74,7 +74,7 @@ main { position: relative; max-width: 1100px; min-height: 60vh; margin: -28px au
 .row { display: flex; flex-wrap: wrap; gap: 10px; align-items: end; }
 .row > * { min-width: 0; }
 label.f { display: flex; flex-direction: column; gap: 4px; font-size: .85rem; color: var(--muted); }
-input[type=date], input[type=text], input[type=number], input[type=password], select, textarea { background: var(--field); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px; min-height: 40px; color: var(--ink); }
+input[type=date], input[type=text], input[type=number], input[type=password], select, textarea { background: var(--field); border: 1.5px solid var(--line); border-radius: 12px; padding: 8px 12px; min-height: 40px; color: var(--ink); font-size: 16px; /* iOS ซูมหน้าจอเองถ้าช่องกรอกเล็กกว่า 16px */ }
 button.btn { background: var(--field); border: 1.5px solid var(--line); border-radius: 999px; padding: 8px 16px; min-height: 40px; cursor: pointer; }
 button.btn:hover { border-color: var(--accent); }
 button.primary { background: linear-gradient(135deg, var(--accent), var(--accent-2)); border-color: var(--accent); color: #fff; font-weight: 700; }
@@ -164,7 +164,7 @@ h2.sec { font-size: 1rem; margin: 0 2px 10px; }
 .wk-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .wk-ctl .btn:disabled { opacity: .45; }
 .wk-go { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .8rem; color: var(--muted); }
-.wk-go input { min-height: 30px; padding: 2px 8px; font-size: .85rem; }
+.wk-go input { min-height: 30px; padding: 2px 8px; font-size: 16px; }
 .wkc.is-focus { box-shadow: 0 0 0 3px #2BD07A, 0 6px 18px rgba(43, 208, 122, .25); }
 .wkc.past { opacity: .82; }
 .wkc.past .wkc-top { filter: saturate(.75); }
@@ -495,7 +495,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.16.0';
+  const VERSION = '1.16.1';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1448,7 +1448,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.16.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.16.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
