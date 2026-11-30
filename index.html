@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.17.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.17.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -473,6 +473,17 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 .btn.mini { min-height: 32px; padding: 4px 12px; font-size: .8rem; flex: none; }
 .issues li.ackd { background: var(--field); border-color: var(--line-soft); opacity: .85; }
 #acked > summary { cursor: pointer; list-style: none; }
+
+/* การ์ดช่วงเสี่ยงแบบพับ (1.17.1) */
+#risk > summary { cursor: pointer; list-style: none; }
+#risk > summary::-webkit-details-marker { display: none; }
+.risk-sum { display: flex; align-items: center; gap: 12px; }
+.risk-n { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; background: var(--warn-bg); color: #8A5200; border: 1.5px solid var(--warn); }
+.risk-n.err { background: var(--err-bg); color: var(--err); border-color: var(--err); }
+.risk-t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.risk-t .muted { font-size: .78rem; }
+.risk-chev { flex: none; font-size: 1.6rem; color: var(--muted); transition: transform .15s; }
+#risk[open] .risk-chev { transform: rotate(90deg); }
 </style>
 </head>
 <body>
@@ -495,7 +506,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.17.0';
+  const VERSION = '1.17.1';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1470,7 +1481,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.17.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.17.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1760,8 +1771,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       cells += '<button class="cell' + cls + (hn ? ' hol' : '') + tone + flag + '" data-action="edit" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + '</span>' + foot(ns) + '</button>';
     });
 
-    const riskHtml = risk.length ? '<div class="card noprint" id="risk"><h2>ช่วงเสี่ยง (ครูไม่ว่างทำให้ชุดเหลือน้อย)</h2><ul class="issues">' +
-      risk.map((r) => '<li class="' + (r.level === 'error' ? 'error' : 'warn') + '" data-action="edit" data-date="' + r.date + '" tabindex="0"><span class="rule">' + (r.level === 'error' ? '✖' : '⚠') + '</span><span><strong>' + be(r.date) + '</strong> · ' + esc(r.msg) + '</span></li>').join('') + '</ul></div>' : '';
+    const riskErr = risk.filter((r) => r.level === 'error').length;
+    const riskHtml = risk.length ? '<details class="card noprint" id="risk"' + (view.riskOpen ? ' open' : '') + '><summary class="risk-sum"><span class="risk-n' + (riskErr ? ' err' : '') + '">' + risk.length + '</span><span class="risk-t"><strong>ช่วงเสี่ยง ' + risk.length + ' คืน</strong><span class="muted">ครูไม่ว่างทำให้ชุดเหลือน้อย' + (riskErr ? ' · จัดไม่ได้ ' + riskErr + ' คืน' : '') + ' · แตะเพื่อดูรายละเอียด</span></span><span class="risk-chev" aria-hidden="true">›</span></summary><ul class="issues" style="margin-top:10px">' +
+      risk.map((r) => '<li class="' + (r.level === 'error' ? 'error' : 'warn') + '" data-action="edit" data-date="' + r.date + '" tabindex="0"><span class="rule">' + (r.level === 'error' ? '✖' : '⚠') + '</span><span><strong>' + be(r.date) + '</strong> · ' + esc(r.msg) + '</span></li>').join('') + '</ul></details>' : '';
     const list = issues.filter((i) => i.level !== 'info');
     const nAck = list.filter(S.ackable).length;
     const ackBtn = (i) => S.ackable(i) ? '<button class="btn mini ack-btn" type="button" data-action="ack-open" data-key="' + esc(i.key) + '">รับทราบ</button>' : '';
@@ -2588,6 +2600,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       case 'goto': {
         if (view.tab !== 'schedule') { view.tab = 'schedule'; render(); }
         const t = document.getElementById(el.dataset.target);
+        if (t && t.tagName === 'DETAILS') { t.open = true; if (t.id === 'risk') view.riskOpen = true; }
         if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); else toast('ไม่มีรายการที่ต้องดูในเดือนนี้');
         break;
       }
@@ -2904,6 +2917,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   window.addEventListener('afterprint', () => document.body.classList.remove('print-receipt'));
   dlg().addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
+  // จำสถานะเปิด/พับของการ์ดช่วงเสี่ยง (เรนเดอร์ใหม่แล้วไม่พับกลับ)
+  document.addEventListener('toggle', (ev) => { if (ev.target && ev.target.id === 'risk') view.riskOpen = ev.target.open; }, true);
   // จุดบอกตำแหน่งของการ์ดเด่นตามการเลื่อน
   document.addEventListener('scroll', (ev) => {
     const tr = ev.target;
