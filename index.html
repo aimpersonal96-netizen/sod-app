@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.18.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.18.2) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -475,15 +475,15 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 #acked > summary { cursor: pointer; list-style: none; }
 
 /* การ์ดช่วงเสี่ยงแบบพับ (1.17.1) */
-#risk > summary { cursor: pointer; list-style: none; }
-#risk > summary::-webkit-details-marker { display: none; }
+#risk > summary, #issues > summary { cursor: pointer; list-style: none; }
+#risk > summary::-webkit-details-marker, #issues > summary::-webkit-details-marker { display: none; }
 .risk-sum { display: flex; align-items: center; gap: 12px; }
 .risk-n { flex: none; width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; font-weight: 800; font-size: 1.3rem; background: var(--warn-bg); color: #8A5200; border: 1.5px solid var(--warn); }
 .risk-n.err { background: var(--err-bg); color: var(--err); border-color: var(--err); }
 .risk-t { flex: 1; display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .risk-t .muted { font-size: .78rem; }
 .risk-chev { flex: none; font-size: 1.6rem; color: var(--muted); transition: transform .15s; }
-#risk[open] .risk-chev { transform: rotate(90deg); }
+#risk[open] .risk-chev, #issues[open] .risk-chev { transform: rotate(90deg); }
 
 /* รายชื่อครูในหน้าต่างคืนที่ยืนยันแล้ว (1.17.2): ตัวใหญ่ อ่านง่าย วางเป็นคอลัมน์สมดุล */
 .dchips { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0 12px; }
@@ -514,7 +514,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.18.1';
+  const VERSION = '1.18.2';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1489,7 +1489,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.18.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.18.2'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1785,8 +1785,10 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const list = issues.filter((i) => i.level !== 'info');
     const nAck = list.filter(S.ackable).length;
     const ackBtn = (i) => S.ackable(i) ? '<button class="btn mini ack-btn" type="button" data-action="ack-open" data-key="' + esc(i.key) + '">รับทราบ</button>' : '';
-    const issuesHtml = list.length ? '<div class="card noprint" id="issues"><div class="row" style="justify-content:space-between;align-items:center"><h2 style="margin:0">รายการที่ต้องดู (' + list.length + ')</h2>' + (nAck ? '<button class="btn mini" type="button" data-action="ack-open" data-key="*">รับทราบทั้งหมด (' + nAck + ')</button>' : '') + '</div><ul class="issues" style="margin-top:10px">' +
-      list.map((i) => '<li class="' + i.level + '" data-action="edit" data-date="' + i.date + '" tabindex="0"><span class="rule">' + i.rule + '</span><span style="flex:1"><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '</span>' + ackBtn(i) + '</li>').join('') + '</ul></div>' : '';
+    const issErr = list.filter((i) => i.level === 'error').length, issWarn = list.length - issErr;
+    const issuesHtml = list.length ? '<details class="card noprint" id="issues"' + (view.issuesOpen ? ' open' : '') + '><summary class="risk-sum"><span class="risk-n' + (issErr ? ' err' : '') + '">' + list.length + '</span><span class="risk-t"><strong>รายการที่ต้องดู ' + list.length + ' รายการ</strong><span class="muted">' + (issErr ? 'ผิดเงื่อนไข ' + issErr : '') + (issErr && issWarn ? ' · ' : '') + (issWarn ? 'เตือน ' + issWarn : '') + ' · แตะเพื่อดูรายละเอียด</span></span><span class="risk-chev" aria-hidden="true">›</span></summary>' +
+      (nAck ? '<div class="row" style="margin-top:10px;justify-content:flex-end"><button class="btn mini" type="button" data-action="ack-open" data-key="*">รับทราบทั้งหมด (' + nAck + ')</button></div>' : '') + '<ul class="issues" style="margin-top:10px">' +
+      list.map((i) => '<li class="' + i.level + '" data-action="edit" data-date="' + i.date + '" tabindex="0"><span class="rule">' + i.rule + '</span><span style="flex:1"><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '</span>' + ackBtn(i) + '</li>').join('') + '</ul></details>' : '';
     const ackedHtml = ackedList.length ? '<details class="card noprint" id="acked"><summary><strong>รับทราบแล้ว (' + ackedList.length + ')</strong> <span class="muted">· ไม่นับในตัวเลขเตือน</span></summary><ul class="issues" style="margin-top:10px">' +
       ackedList.map((i) => '<li class="ackd" data-action="edit" data-date="' + i.date + '" tabindex="0"><span class="rule">' + i.rule + '</span><span style="flex:1"><strong>' + be(i.date) + '</strong> · ' + esc(i.msg) + '<br><span class="muted">รับทราบ ' + dt(i.ack.at) + (i.ack.note ? ' · ' + esc(i.ack.note) : '') + '</span></span><button class="btn mini" type="button" data-action="ack-undo" data-key="' + esc(i.key) + '">ยกเลิก</button></li>').join('') + '</ul></details>' : '';
 
@@ -2616,7 +2618,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       case 'goto': {
         if (view.tab !== 'schedule') { view.tab = 'schedule'; render(); }
         const t = document.getElementById(el.dataset.target);
-        if (t && t.tagName === 'DETAILS') { t.open = true; if (t.id === 'risk') view.riskOpen = true; }
+        if (t && t.tagName === 'DETAILS') { t.open = true; if (t.id === 'risk') view.riskOpen = true; if (t.id === 'issues') view.issuesOpen = true; }
         if (t) t.scrollIntoView({ behavior: 'smooth', block: 'start' }); else toast('ไม่มีรายการที่ต้องดูในเดือนนี้');
         break;
       }
@@ -2934,7 +2936,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   window.addEventListener('afterprint', () => document.body.classList.remove('print-receipt'));
   dlg().addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
   // จำสถานะเปิด/พับของการ์ดช่วงเสี่ยง (เรนเดอร์ใหม่แล้วไม่พับกลับ)
-  document.addEventListener('toggle', (ev) => { if (ev.target && ev.target.id === 'risk') view.riskOpen = ev.target.open; }, true);
+  document.addEventListener('toggle', (ev) => { const t = ev.target; if (t && t.id === 'risk') view.riskOpen = t.open; else if (t && t.id === 'issues') view.issuesOpen = t.open; }, true);
   // จุดบอกตำแหน่งของการ์ดเด่นตามการเลื่อน
   document.addEventListener('scroll', (ev) => {
     const tr = ev.target;
