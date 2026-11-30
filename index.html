@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.17.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.18.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -484,6 +484,14 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 .risk-t .muted { font-size: .78rem; }
 .risk-chev { flex: none; font-size: 1.6rem; color: var(--muted); transition: transform .15s; }
 #risk[open] .risk-chev { transform: rotate(90deg); }
+
+/* รายชื่อครูในหน้าต่างคืนที่ยืนยันแล้ว (1.17.2): ตัวใหญ่ อ่านง่าย วางเป็นคอลัมน์สมดุล */
+.dchips { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 8px; margin: 10px 0 12px; }
+.dchips .chip { text-align: center; padding: 8px 14px; border-radius: 14px; font-size: 1.15rem; }
+
+/* ป้ายเปลี่ยนหลังประกาศในหน้าต่างของคืน (1.18.0) */
+.swapnote { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #EEF3FB; border: 1.5px solid #B9CBEA; color: #2B4C8C; font-size: .85rem; }
+.swapnote .muted { color: #4A5F86; }
 </style>
 </head>
 <body>
@@ -506,7 +514,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.17.1';
+  const VERSION = '1.18.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1481,7 +1489,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.17.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.18.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1945,6 +1953,14 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   // สถานะเดือน + บันทึกการเปลี่ยนเวรหลังประกาศ + ปิดเดือน
   const pairText = (ns) => (ns.length ? ns.map((n) => 'ครู' + n).join(' / ') : '(ว่าง)');
   const changeRows = (list) => list.map((c) => '<tr><td>' + be(c.date) + '</td><td>' + esc(pairText(c.from)) + '</td><td>' + esc(pairText(c.to)) + '</td><td>' + esc(c.reason || '') + '</td><td class="muted">' + dt(c.at) + '</td></tr>').join('');
+  // ป้ายบอกว่าคืนนี้ถูกสลับ/เปลี่ยนหลังประกาศ (จากบันทึกการเปลี่ยนเวรของเดือนที่ประกาศแล้ว) ใช้ในหน้าต่างของคืน
+  function swapNote(date) {
+    const mi = monthInfo(date.slice(0, 7)), list = (mi.changes || []).filter((c) => c.date === date);
+    if (!list.length) return '';
+    const ann = mi.announced && mi.announced[date];
+    return '<div class="swapnote"><strong>🔁 เปลี่ยนหลังประกาศ ' + list.length + ' ครั้ง</strong>' + (ann && ann.length ? '<span>ประกาศไว้: ' + esc(pairText(ann)) + '</span>' : '') +
+      list.map((c) => '<span class="muted">' + dt(c.at) + ' · ' + esc(pairText(c.from)) + ' → <b>' + esc(pairText(c.to)) + '</b>' + (c.reason ? ' (' + esc(c.reason) + ')' : '') + '</span>').join('') + '</div>';
+  }
   function monthCard() {
     const mi = monthInfo(view.ym), list = mi.changes || [];
     const head = mi.closedAt ? '<span class="badge b-ok">ปิดเดือนแล้ว ' + dt(mi.closedAt) + '</span>' : mi.announcedAt ? '<span class="badge b-warn">ประกาศแล้ว ' + dt(mi.announcedAt) + '</span>' : '<span class="badge b-na">ร่าง ยังไม่ประกาศ</span>';
@@ -2308,15 +2324,15 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const ns = state.schedule[date] || [];
     if (state.confirmed[date]) { // ยืนยันว่าอยู่จริงแล้ว: ล็อกชื่อ ต้องยกเลิกการยืนยันก่อนแก้
       dlg().innerHTML = '<form method="dialog" data-form="day-ro"><h3>คืนวัน' + S.THAI_DOW[S.dow(date)] + 'ที่ ' + be(date) + '</h3>' +
-        '<p>' + (ns.length ? ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join(' ') : '<span class="muted">(ว่าง)</span>') + (S.isSingle(state, date) ? ' <span class="tagx">เดี่ยว</span>' : '') + '</p>' +
-        '<div class="banner ok"><strong>✔ ยืนยันว่าอยู่เวรจริงแล้ว</strong><span class="muted">' + dt(state.confirmed[date]) + ' · ถ้าต้องแก้ชื่อ (เช่น จ้างแทน) กดยกเลิกการยืนยันก่อน</span></div>' +
+        '<div class="dchips">' + (ns.length ? ns.map((n) => '<span class="chip chip-lg" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') : '<span class="muted">(ว่าง)</span>') + '</div>' + (S.isSingle(state, date) ? '<p style="margin:0 0 8px"><span class="tagx">เวรเดี่ยว</span></p>' : '') +
+        swapNote(date) + '<div class="banner ok"><strong>✔ ยืนยันว่าอยู่เวรจริงแล้ว</strong><span class="muted">' + dt(state.confirmed[date]) + ' · ถ้าต้องแก้ชื่อ (เช่น จ้างแทน) กดยกเลิกการยืนยันก่อน</span></div>' +
         '<div class="actions"><button class="btn danger" type="button" data-action="unconfirm" data-date="' + date + '">ยกเลิกการยืนยัน</button><button class="btn primary" type="button" data-action="dlg-cancel">ปิด</button></div></form>';
       dlg().showModal(); return;
     }
     const exp = S.explainNight(state, date);
     const order = state.staff.filter((s) => s.active !== false || ns.includes(s.name)).sort((a, b) => (b.gender === exp.gender) - (a.gender === exp.gender));
     dlg().innerHTML = '<form method="dialog" data-form="day" data-date="' + date + '"><h3>คืนวัน' + S.THAI_DOW[S.dow(date)] + 'ที่ ' + be(date) + '</h3>' +
-      '<p class="muted" style="margin:0">เวร 18:00 – 07:00 น. · เวรกลางวันวันนี้กลุ่ม ' + dgText(date) + ' · ชุดที่ควรเป็น ' + gtag(exp.gender) + '</p>' +
+      '<p class="muted" style="margin:0">เวร 18:00 – 07:00 น. · เวรกลางวันวันนี้กลุ่ม ' + dgText(date) + ' · ชุดที่ควรเป็น ' + gtag(exp.gender) + '</p>' + swapNote(date) +
       '<div class="pick">' + order.map((s) => {
         const hints = [];
         const r = S.excludedReason(state, s.name, date); if (r) hints.push(r);
