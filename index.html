@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.16.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.17.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -495,7 +495,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.16.1';
+  const VERSION = '1.17.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -566,6 +566,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       // วิธีคิดค่าตอบแทน (หอลงมติ): 'equal' = หารเท่ากัน (ยอด ÷ คืน ÷ 2) · 'rate' = ตามระเบียบการเงิน (ต่อคืน: ธรรมดา weekday วันหยุด holiday แบ่งคนละครึ่ง)
       // mode ที่นี่ = ค่าตั้งต้นของเดือนที่ยังไม่ได้เลือก · แต่ละเดือนเลือกเองได้ใน months[ym].pay.mode · ปิดเดือนแล้วเก็บอัตราไว้ด้วย จึงไม่เปลี่ยนตามภายหลัง
       pay: { mode: 'equal', weekday: 200, holiday: 420 },
+      report: { head: 'ขออนุญาตรายงานเวร', place: '- หอนอนชาย ฟ้าทะลายโจร 🧿', duty: 'ปฏิบัติหน้าที่ครูหอนอน', sick: 'ไม่มีนักเรียนเจ็บป่วย', events: 'เหตุการณ์ทั่วไปปกติ', tail: 'ครับ', students: '' }, // รูปแบบข้อความรายงานเวร (1.17.0) students = จำนวนนักเรียนล่าสุด (ตัวเลขเท่านั้น)
       acks: {}                       // { กุญแจการเตือน: { at: ISO, note } } รับทราบการเตือนแล้ว (ไม่เปลี่ยนกติกา แค่ซ่อนจากรายการ)
     };
   }
@@ -621,7 +622,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     o.payer = Object.assign({ prefix: '', fullName: '' }, o.payer);
     o.single = o.single || {}; o.months = o.months || {}; o.confirmed = o.confirmed || {};
     o.pay = Object.assign({ mode: 'equal', weekday: 200, holiday: 420 }, o.pay);
-    o.terms = Array.isArray(o.terms) ? o.terms : []; o.holidays = o.holidays || {}; o.travel = o.travel || {}; o.errand = o.errand || {}; o.sick = o.sick || {}; o.acks = o.acks || {};
+    o.terms = Array.isArray(o.terms) ? o.terms : []; o.holidays = o.holidays || {}; o.travel = o.travel || {}; o.errand = o.errand || {}; o.sick = o.sick || {}; o.acks = o.acks || {}; o.report = Object.assign({}, REPORT_DEFAULT, o.report);
     if (o.version === undefined || o.version < SCHEMA) o.version = SCHEMA;
     return o;
   }
@@ -713,6 +714,26 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       });
     });
     return issues;
+  }
+
+  // ---------- รายงานเวร (ข้อความส่งกลุ่ม LINE) ----------
+  const REPORT_DEFAULT = { head: 'ขออนุญาตรายงานเวร', place: '- หอนอนชาย ฟ้าทะลายโจร 🧿', duty: 'ปฏิบัติหน้าที่ครูหอนอน', sick: 'ไม่มีนักเรียนเจ็บป่วย', events: 'เหตุการณ์ทั่วไปปกติ', tail: 'ครับ', students: '' };
+  // period: 'evening' = ครูเวรคืนของวัน date · 'morning' = ครูเวรคืนก่อนหน้า (คืนที่เพิ่งผ่านมา) ใช้ชื่อครูตามตารางจริง (หลังสลับ/รับแทนแล้ว)
+  // o: { students, sick, events } ค่าเฉพาะครั้งนี้ (ถ้าไม่ส่ง ใช้ค่าตั้งต้นของรูปแบบ) · ไม่เก็บ sick/events ลงข้อมูล
+  function dutyReport(state, date, period, o) {
+    const r = Object.assign({}, REPORT_DEFAULT, state.report), x = o || {};
+    const morning = period === 'morning', night = morning ? addDays(date, -1) : date;
+    const names = (state.schedule || {})[night] || [];
+    const [y, m, d] = date.split('-').map(Number);
+    const students = String(x.students !== undefined ? x.students : r.students).trim();
+    const sick = String(x.sick !== undefined ? x.sick : r.sick).trim(), events = String(x.events !== undefined ? x.events : r.events).trim();
+    const lines = [r.head, r.place, 'ในช่วง' + (morning ? 'เช้า' : 'เย็น') + ' วัน' + THAI_DOW[dow(date)] + 'ที่ ' + d + ' ' + SHORT_MONTH[m - 1] + ' ' + (y + 543) + ' มี'];
+    if (names.length) names.forEach((n, i) => lines.push((i + 1) + '. ครู' + n)); else lines.push('(ยังไม่มีครูเวร)');
+    lines.push(r.duty);
+    lines.push('- มีนักเรียนทั้งหมด ' + (students || '…') + ' คน');
+    if (sick) lines.push('- ' + sick);
+    if (events) lines.push('- ' + events + r.tail);
+    return lines.filter((l) => l !== '').join('\n');
   }
 
   // ---------- รับทราบการเตือน (acks) ----------
@@ -1178,7 +1199,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   return { VERSION, SCHEMA, isSupportedVersion, migrate, THAI_DOW, THAI_MONTH, SHORT_MONTH, GENDER_LABEL, GENDER_SHORT,
     parse, fmt, addDays, diffDays, dow, range, isIso, monthOf, monthRange, addMonth,
     defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, excludedReason, eligible,
-    validate, ackKey, ackable, validateAck, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
+    validate, ackKey, ackable, validateAck, dutyReport, REPORT_DEFAULT, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
     summarizeState, backupFileName, compareBackup, hashString, pushHistory,
     b64encodeUtf8, b64decodeUtf8, GhError, ghValidate, ghGet, ghPut };
 });
@@ -1226,6 +1247,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li>แท็บ <b>ตาราง</b> → ปุ่ม <b>สร้างตาราง</b> (กดซ้ำ = ลองแบบอื่น) · คืนที่ล็อก (ช่องโทนม่วงอ่อน) เวรเดี่ยว และคืนที่ยืนยันแล้ว <span class="ui-chip">✔</span> จะไม่ถูกเปลี่ยน</li>
     <li>คืนที่ขึ้น "รอหัวหน้าหอ" หรือสีแดง → แตะคืนนั้นเพื่อเลือกครูเอง · ใช้ <b>สลับครู</b> เพื่อแลกครูระหว่าง 2 คืน</li>
     <li>คืนที่ผิดกติกาแต่<b>คุณอนุญาตแล้ว</b> → กด <b>รับทราบ</b> ในการ์ด "รายการที่ต้องดู" (รายข้อ หรือ "รับทราบทั้งหมด") ใส่เหตุผลหรือไม่ก็ได้ · ข้อที่รับทราบจะย้ายไป "รับทราบแล้ว" และไม่นับในตัวเลขเตือน · ถ้าแก้เวรจนการเตือนเปลี่ยน จะเตือนใหม่เอง · กดยกเลิกได้</li>
+    <li><b>รายงานเวร</b> → กดปุ่ม <b>📝 รายงานเวร</b> (แถวเวร 7 คืน หรือในหน้าต่างแก้ไขคืน) เลือกเย็น/เช้า ใส่จำนวนนักเรียน แล้วกด <b>คัดลอก</b> หรือ <b>ส่งไป LINE</b> · ชื่อครูตามตารางจริง · แก้หัวข้อ/อิโมจิ/คำลงท้ายที่แท็บตั้งค่า</li>
     <li>กด <b>บันทึก</b></li>
     <li>กด <b>ประกาศตาราง</b> (ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง</li>
     <li>ปุ่ม <b>ส่ง LINE</b> → ตรวจรูปและข้อความ → <b>แชร์รูป + ข้อความ</b> → เลือกกลุ่ม LINE แล้วกดส่งเอง</li>
@@ -1448,7 +1470,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.16.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.17.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1463,7 +1485,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     st.noDuty = st.noDuty || [];
     st.payer = Object.assign({ prefix: '', fullName: '' }, st.payer);
     st.single = st.single || {}; st.months = st.months || {}; st.confirmed = st.confirmed || {};
-    st.terms = Array.isArray(st.terms) ? st.terms : []; st.holidays = st.holidays || {}; st.travel = st.travel || {}; st.errand = st.errand || {}; st.acks = st.acks || {};
+    st.terms = Array.isArray(st.terms) ? st.terms : []; st.holidays = st.holidays || {}; st.travel = st.travel || {}; st.errand = st.errand || {}; st.acks = st.acks || {}; st.report = Object.assign({}, S.REPORT_DEFAULT, st.report);
     st.pay = Object.assign({ mode: 'equal', weekday: 200, holiday: 420 }, st.pay);
     delete st.exportedAt; delete st.appVersion; // ฟิลด์ที่มีเฉพาะในไฟล์สำรอง/GitHub
     return st;
@@ -1667,7 +1689,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         (ns.length ? ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') : '<span class="pend">รอหัวหน้าหอ</span>') + '</span></button>';
     }).join('');
     const sub = view.focus ? be(days[0]) + ' – ' + be(days[6]) : 'เมื่อคืน · คืนนี้ · ล่วงหน้า 5 คืน';
-    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button>' +
+    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button><button class="btn sm primary" data-action="report">📝 รายงานเวร</button>' +
       '<label class="wk-go">ไปที่วันที่<input type="date" data-role="wkgo" value="' + (view.focus || t) + '"></label></div>';
     return '<div class="noprint wk-wrap" id="wkStrip"><h2 class="sec">เวร 7 คืน <span class="muted" style="font-weight:400;font-size:.8rem">' + sub + ' · แตะการ์ดเพื่อแก้ไข</span></h2>' + ctl + '<div class="wk-track">' + cards + '</div></div>';
   }
@@ -1859,6 +1881,26 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<div class="row noprint"><button class="btn" data-action="export-pay">ส่งออก CSV</button><button class="btn" data-action="print">พิมพ์ / PDF</button></div></div>' +
       '<div class="only-print">' + fairnessCard() + '</div>' + monthCard() + receiptCard(p) + receiptDoc(p);
   }
+  // รายงานเวร: ข้อความส่งกลุ่ม LINE (เย็น = ครูเวรคืนของวันนั้น / เช้า = ครูเวรคืนก่อนหน้า) จำนวนนักเรียนจำค่าล่าสุด · เจ็บป่วยและเหตุการณ์ไม่ถูกเก็บ
+  function repText() {
+    const f = $('#dlg form[data-form=report]');
+    return S.dutyReport(state, f.elements.repDate.value, f.elements.repP.value, { students: f.elements.repN.value, sick: f.elements.repSick.value, events: f.elements.repEv.value });
+  }
+  function repRefresh() { const el = $('#repText'); if (el) el.value = repText(); }
+  function openReport(date) {
+    const r = state.report, now = new Date(), morning = !date && now.getHours() < 12, d = date || localToday();
+    dlg().innerHTML = '<form method="dialog" data-form="report"><h3>📝 รายงานเวร</h3>' +
+      '<div class="row"><label class="f">วันที่<input type="date" name="repDate" value="' + d + '"></label>' +
+      '<div class="f">ช่วงเวลา<div class="row" style="gap:12px"><label class="chk"><input type="radio" name="repP" value="evening"' + (morning ? '' : ' checked') + '> เย็น (เวรคืนนี้)</label><label class="chk"><input type="radio" name="repP" value="morning"' + (morning ? ' checked' : '') + '> เช้า (เวรคืนที่ผ่านมา)</label></div></div></div>' +
+      '<div class="row"><label class="f">จำนวนนักเรียนทั้งหมด (คน)<input type="number" inputmode="numeric" min="0" name="repN" value="' + esc(r.students) + '" placeholder="เช่น 23"></label></div>' +
+      '<label class="f">นักเรียนเจ็บป่วย (เฉพาะครั้งนี้ ไม่ถูกเก็บ)<input type="text" name="repSick" maxlength="120" value="' + esc(r.sick) + '"></label>' +
+      '<label class="f">เหตุการณ์ (เฉพาะครั้งนี้ ไม่ถูกเก็บ · คำลงท้ายต่อท้ายให้เอง)<input type="text" name="repEv" maxlength="120" value="' + esc(r.events) + '"></label>' +
+      '<label class="f">ข้อความที่จะส่ง<textarea id="repText" rows="9" readonly></textarea></label>' +
+      '<p class="muted" style="margin:6px 0 0">ครูตามตารางจริง (หลังสลับ/รับแทนแล้ว) · แก้หัวข้อ/อิโมจิ/คำลงท้ายที่แท็บตั้งค่า</p>' +
+      '<div class="actions"><button class="btn" type="button" data-action="dlg-cancel">ปิด</button><button class="btn" type="button" data-action="rep-copy">คัดลอก</button><button class="btn primary" type="button" data-action="rep-send">ส่งไป LINE</button></div></form>';
+    dlg().showModal(); repRefresh();
+  }
+
   // รับทราบการเตือน: เลือกรายข้อ (key) หรือทั้งหมด ('*') ใส่เหตุผลหรือไม่ก็ได้
   let ackKeys = [];
   function openAck(key) {
@@ -2071,6 +2113,13 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<label class="f">วันนั้นเป็นกลุ่ม<select data-anchor="' + i + '" data-field="group">' + [1, 2, 3, 4, 5, 6].map((n) => opt(n, a.group)).join('') + '</select></label>' +
       (dg.anchors.length > 1 ? '<button class="btn danger" data-action="del-anchor" data-i="' + i + '">ลบ</button>' : '') + '</div>').join('');
     return '<div class="card"><h2>📖 คู่มือการใช้งาน</h2><p class="muted">วิธีใช้ทุกหน้า งานประจำเดือน กติกา ค่าตอบแทน การสำรองข้อมูล และหน้าสำหรับครูในหอ · พิมพ์/ดาวน์โหลดเก็บไว้ได้</p><button class="btn primary" data-action="guide">เปิดคู่มือ</button></div>' +
+      '<div class="card"><h2>📝 รูปแบบรายงานเวร</h2><p class="muted">ข้อความที่ปุ่ม "รายงานเวร" สร้างให้ แก้ได้ทุกจุด (ใส่ได้เฉพาะข้อความทั่วไป ห้ามใส่ชื่อนักเรียนหรือข้อมูลสุขภาพ เพราะเก็บในเครื่องและไฟล์สำรอง)</p>' +
+      '<div class="col"><label class="f">หัวข้อ<input type="text" data-rep="head" value="' + esc(state.report.head) + '"></label>' +
+      '<label class="f">บรรทัดชื่อหอ (ใส่อิโมจิได้)<input type="text" data-rep="place" value="' + esc(state.report.place) + '"></label>' +
+      '<label class="f">บรรทัดหน้าที่<input type="text" data-rep="duty" value="' + esc(state.report.duty) + '"></label>' +
+      '<label class="f">นักเรียนเจ็บป่วย (ค่าตั้งต้น)<input type="text" data-rep="sick" value="' + esc(state.report.sick) + '"></label>' +
+      '<label class="f">เหตุการณ์ (ค่าตั้งต้น)<input type="text" data-rep="events" value="' + esc(state.report.events) + '"></label>' +
+      '<label class="f">คำลงท้าย (เช่น ครับ / ค่ะ)<input type="text" data-rep="tail" value="' + esc(state.report.tail) + '"></label></div></div>' +
       '<div class="card"><h2>เวรนอน</h2><div class="row">' +
       '<label class="f">วันเริ่มเวรนอนแรก<input type="date" data-set="firstNightDate" value="' + state.firstNightDate + '"></label>' +
       '<label class="f">คืนแรกเป็นชุด<select data-set="firstNightGender"><option value="F"' + (state.firstNightGender === 'F' ? ' selected' : '') + '>หญิง (ญญ)</option><option value="M"' + (state.firstNightGender === 'M' ? ' selected' : '') + '>ชาย (ชช)</option></select></label></div>' +
@@ -2267,7 +2316,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<label class="chk"><input type="checkbox" name="single"' + ((state.single || {})[date] ? ' checked' : '') + '> เวรเดี่ยว (นักเรียนไม่ถึงเกณฑ์ ครูอยู่คนเดียว ได้ค่าตอบแทน 2 ส่วน)</label>' +
       (date <= confirmUpto() && S.isDutyNight(state, date) ? '<label class="chk"><input type="checkbox" name="confirm"> ✔ ยืนยันว่าครูอยู่เวรจริงแล้ว (ล็อกชื่อ นับเข้ายอดสะสม)</label>' : '') +
       (isAnnounced(date) ? '<label class="f" style="margin-top:6px">เหตุผลที่เปลี่ยน (ไม่บังคับ บันทึกไว้ในรายการเปลี่ยนเวร)<input type="text" name="reason" placeholder="เช่น ติดราชการ แลกกับครู…" autocomplete="off"></label>' : '') +
-      '<div class="actions"><button class="btn danger" type="button" data-action="day-clear" data-date="' + date + '">ล้างคืนนี้</button><button class="btn" type="button" data-action="dlg-cancel">ยกเลิก</button><button class="btn primary" type="submit" data-action="day-save">ตกลง</button></div></form>';
+      '<div class="actions"><button class="btn danger" type="button" data-action="day-clear" data-date="' + date + '">ล้างคืนนี้</button><button class="btn" type="button" data-action="report" data-date="' + date + '">📝 รายงานเวร</button><button class="btn" type="button" data-action="dlg-cancel">ยกเลิก</button><button class="btn primary" type="submit" data-action="day-save">ตกลง</button></div></form>';
     dlg().showModal();
     refreshDayPreview();
   }
@@ -2560,6 +2609,10 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       case 'wk-shift': view.focus = S.addDays(view.focus || localToday(), Number(el.dataset.n)); render(); break;
       case 'wk-today': view.focus = null; render(); break;
       case 'dlg-cancel': dlg().close(); break;
+      case 'report': openReport(el.dataset.date); break;
+      case 'rep-copy': { const t = repText(), done = () => toast('คัดลอกแล้ว ไปวางในกลุ่ม LINE ได้เลย');
+        if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(t).then(done).catch(() => toast('คัดลอกไม่ได้ กดค้างที่กล่องข้อความแล้วเลือกคัดลอก')); else toast('คัดลอกไม่ได้ กดค้างที่กล่องข้อความแล้วเลือกคัดลอก'); break; }
+      case 'rep-send': { const t = repText(); if (navigator.share) navigator.share({ text: t }).catch(() => {}); else window.open('https://line.me/R/msg/text/?' + encodeURIComponent(t), '_blank'); break; }
       case 'ack-open': openAck(el.dataset.key); break;
       case 'ack-do': {
         ev.preventDefault();
@@ -2775,6 +2828,11 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   document.addEventListener('change', (ev) => {
     const t = ev.target;
+    if (t.closest && t.closest('form[data-form=report]')) {
+      if (t.name === 'repN') { state.report.students = String(t.value).replace(/[^0-9]/g, '').slice(0, 4); commitSoft(); }
+      repRefresh(); return;
+    }
+    if (t.dataset && t.dataset.rep) { state.report[t.dataset.rep] = t.value; commit(); return; }
     if (t.dataset && t.dataset.role === 'wkgo') { if (S.isIso(t.value)) { view.focus = t.value; view.ym = S.monthOf(t.value); render(); } return; }
     if (t.id === 'shareFair') { const el = $('#shareNote'); if (el) { meta.shareNote = el.value; saveMeta(); } view.shareFair = t.checked; openShare(); return; }
     if (t.id === 'shareNote') { meta.shareNote = t.value; saveMeta(); return; }
@@ -2853,6 +2911,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const i = Math.round(tr.scrollLeft / Math.max(1, tr.clientWidth));
     tr.parentElement.querySelectorAll('.dot-btn').forEach((b, k) => { if (k === i) b.setAttribute('aria-current', 'true'); else b.removeAttribute('aria-current'); });
   }, true);
+  document.addEventListener('input', (ev) => { const t = ev.target; if (t.closest && t.closest('form[data-form=report]')) repRefresh(); });
   render();
   if (syncReady()) ghCheck(true);
 })();
