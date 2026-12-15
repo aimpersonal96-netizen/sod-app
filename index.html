@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.18.2) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.19.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -514,7 +514,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.18.2';
+  const VERSION = '1.19.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -646,9 +646,16 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     return o;
   }
   const dayMembers = (state, date) => state.staff.filter((s) => state.dayGroups.of[s.name] === dayGroup(state, date)).map((s) => s.name);
+  // วันที่นักเรียนกลับเป็นคืนแรกที่กลับมาจัดเวร เก็บปลายช่วงแบบรวมคืนสุดท้ายเหมือนข้อมูลเดิม
+  function noDutyRange(from, resumesOn) {
+    const validDate = (d) => isIso(d) && addDays(d, 0) === d;
+    if (!validDate(from) || !validDate(resumesOn) || from >= resumesOn) return null;
+    return { from, to: addDays(resumesOn, -1) };
+  }
+  const noDutyAt = (state, d) => (state.noDuty || []).find((r) => d >= r.from && d <= r.to);
   // คืนเวร: ไม่ก่อน firstNightDate ไม่อยู่ในช่วงงดเวร และถ้ามีเทอม ต้องอยู่ในเทอม (ก่อนเทอมแรกใช้กติกาเดิม)
   const isDutyNight = (state, d) => {
-    if (!(d >= state.firstNightDate) || (state.noDuty || []).some((r) => d >= r.from && d <= r.to)) return false;
+    if (!(d >= state.firstNightDate) || noDutyAt(state, d)) return false;
     const terms = sortedTerms(state);
     return !terms.length || d < terms[0].from || terms.some((t) => d >= t.from && d <= t.to);
   };
@@ -678,7 +685,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   function prevDutyNight(state, d) {
     let p = addDays(d, -1);
     while (p >= state.firstNightDate) {
-      const r = (state.noDuty || []).find((x) => p >= x.from && p <= x.to);
+      const r = noDutyAt(state, p);
       if (r) { p = addDays(r.from, -1); continue; }
       if (isDutyNight(state, p)) return p;
       const before = sortedTerms(state).filter((t) => t.to < p).pop(); // ปิดเทอม: กระโดดไปคืนสุดท้ายของเทอมก่อนหน้า
@@ -705,6 +712,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const add = (rule, level, date, names, msg) => issues.push({ rule, level, date, names: names || [], msg });
     const sched = state.schedule || {};
     range(from, to).forEach((d) => {
+      if (noDutyAt(state, d)) return;
       const names = sched[d] || [];
       const duty = isDutyNight(state, d);
       if (!names.length) { if (duty) add('P', 'warn', d, [], 'รอหัวหน้าหอ: ยังไม่มีครูเวรคืนนี้'); return; }
@@ -742,12 +750,12 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   function dutyReport(state, date, period, o) {
     const r = Object.assign({}, REPORT_DEFAULT, state.report), x = o || {};
     const morning = period === 'morning', night = morning ? addDays(date, -1) : date;
-    const names = (state.schedule || {})[night] || [];
+    const names = noDutyAt(state, night) ? [] : (state.schedule || {})[night] || [];
     const [y, m, d] = date.split('-').map(Number);
     const students = String(x.students !== undefined ? x.students : r.students).trim();
     const sick = String(x.sick !== undefined ? x.sick : r.sick).trim(), events = String(x.events !== undefined ? x.events : r.events).trim();
     const lines = [r.head, r.place, 'ในช่วง' + (morning ? 'เช้า' : 'เย็น') + ' วัน' + THAI_DOW[dow(date)] + 'ที่ ' + d + ' ' + SHORT_MONTH[m - 1] + ' ' + (y + 543) + ' มี'];
-    if (names.length) names.forEach((n, i) => lines.push((i + 1) + '. ครู' + n)); else lines.push('(ยังไม่มีครูเวร)');
+    if (names.length) names.forEach((n, i) => lines.push((i + 1) + '. ครู' + n)); else lines.push(noDutyAt(state, night) ? '(งดเวร)' : '(ยังไม่มีครูเวร)');
     lines.push(r.duty);
     lines.push('- มีนักเรียนทั้งหมด ' + (students || '…') + ' คน');
     if (sick) lines.push('- ' + sick);
@@ -998,6 +1006,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   // ---------- สลับครู ----------
   function swapTeachers(state, a, b) {
+    if (noDutyAt(state, a.date) || noDutyAt(state, b.date)) return { ok: false, error: 'คืนที่งดเวรสลับครูไม่ได้' };
     if (a.date === b.date) return { ok: false, error: 'ต้องเลือกคนละคืน' };
     if ((state.confirmed || {})[a.date] || (state.confirmed || {})[b.date]) return { ok: false, error: 'คืนที่ยืนยันว่าอยู่จริงแล้วสลับไม่ได้ (ยกเลิกการยืนยันก่อน)' };
     const sa = (state.schedule[a.date] || []).slice(), sb = (state.schedule[b.date] || []).slice();
@@ -1217,7 +1226,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   return { VERSION, SCHEMA, isSupportedVersion, migrate, THAI_DOW, THAI_MONTH, SHORT_MONTH, GENDER_LABEL, GENDER_SHORT,
     parse, fmt, addDays, diffDays, dow, range, isIso, monthOf, monthRange, addMonth,
-    defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, excludedReason, eligible,
+    defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, noDutyRange, noDutyAt, excludedReason, eligible,
     validate, ackKey, ackable, validateAck, dutyReport, REPORT_DEFAULT, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
     summarizeState, backupFileName, compareBackup, hashString, pushHistory,
     b64encodeUtf8, b64decodeUtf8, GhError, ghValidate, ghGet, ghPut };
@@ -1250,7 +1259,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       <ul>
         <li><b>เทอม</b>: คืนเวรแรก–คืนเวรสุดท้าย และวันที่เวรกลางวันเริ่ม + กลุ่มของวันนั้น (นอกเทอม = ไม่มีเวรนอน · เวรสะสมนับใหม่ทุกเทอม)</li>
         <li><b>วันหยุดนักขัตฤกษ์</b>: วันที่ตายตัวมีให้แล้ว <b>วันพระ วันหยุดชดเชย ต้องเพิ่มเอง</b> ทุกปี (มีผลกับเงินตามระเบียบและความเป็นธรรมเวรวันหยุด)</li>
-        <li><b>ช่วงงดเวร</b>: ช่วงที่ไม่มีเวรนอนกลางเทอม (ถ้ามี)</li>
+        <li><b>ช่วงงดเวรหอนอน</b> เช่น หยุดปีใหม่: เลือกวันเริ่มงดเวรและวันที่นักเรียนกลับเข้าหอ กด <b>เพิ่มช่วงงดเวร</b> แล้วกด <b>บันทึก</b> ระบบงดตั้งแต่คืนวันเริ่มงดจนถึงคืนก่อนนักเรียนกลับ</li>
       </ul>
     </li>
     <li>แท็บ <b>สรุป</b>: กรอกชื่อ-สกุลผู้จ่ายเงิน (หัวหน้าหอ) สำหรับใบลงชื่อรับเงิน</li>
@@ -1489,7 +1498,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.18.2'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.19.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1530,19 +1539,39 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   function commit() { logChanges(); write(KEY_DRAFT, JSON.stringify(state)); render(); }
   // บันทึกการเปลี่ยนเวร: ทุกครั้งที่แก้ตารางของเดือนที่ "ประกาศแล้ว" (และยังไม่ปิด) ระบบจดว่าคืนไหน เดิมใคร เปลี่ยนเป็นใคร
   // ถ้าข้อมูลทั้งชุดถูกแทนที่ (นำเข้า ย้อนกลับ ดึงจาก GitHub เปลี่ยนชื่อครู ยกเลิกการแก้ไข) ไม่ใช่การเปลี่ยนเวร จึงไม่จด
-  let shadow = { ref: state, json: JSON.stringify(state.schedule) }, pendingReason = '';
+  const scheduleForLog = () => Object.fromEntries(Object.entries(state.schedule).filter(([d]) => !S.noDutyAt(state, d)).map(([d, names]) => [d, (names || []).slice()]));
+  let shadow = { ref: state, schedule: scheduleForLog() }, pendingReason = '';
   function logChanges() {
+    const schedule = scheduleForLog();
     if (shadow.ref === state) {
-      S.scheduleDiff(JSON.parse(shadow.json), state.schedule).forEach((c) => {
+      S.scheduleDiff(shadow.schedule, schedule).forEach((c) => {
         const m = state.months[c.date.slice(0, 7)];
         if (m && m.announcedAt && !m.closedAt) (m.changes = m.changes || []).push({ at: new Date().toISOString(), date: c.date, from: c.from, to: c.to, reason: pendingReason });
       });
     }
-    pendingReason = ''; shadow = { ref: state, json: JSON.stringify(state.schedule) };
+    pendingReason = ''; shadow = { ref: state, schedule };
   }
   const monthInfo = (ym) => state.months[ym] || {};
   const isClosed = (dateOrYm) => !!monthInfo(dateOrYm.slice(0, 7)).closedAt;
   const isAnnounced = (dateOrYm) => !!monthInfo(dateOrYm.slice(0, 7)).announcedAt;
+  const offLabel = (d) => S.noDutyAt(state, d) ? 'งดเวร' : 'ไม่มีเวร';
+
+  function setNoDuty(ranges, affected, reason) {
+    const updated = Object.assign({}, state, { noDuty: ranges });
+    const changesDuty = (d) => d >= affected.from && d <= affected.to && S.isDutyNight(state, d) !== S.isDutyNight(updated, d);
+    const lockedMonth = Object.keys(state.months).find((ym) => {
+      if (!isClosed(ym)) return false;
+      const { start, end } = S.monthRange(ym);
+      return affected.from <= end && affected.to >= start && S.range(start, end).some(changesDuty);
+    });
+    if (lockedMonth) { toast('ช่วงนี้กระทบเดือน' + ymLabel(lockedMonth) + ' ที่ปิดแล้ว กรุณาเปิดเดือนอีกครั้งที่แท็บสรุป'); return; }
+    const confirmed = Object.keys(state.confirmed).find((d) => state.confirmed[d] && changesDuty(d) && !S.isDutyNight(updated, d));
+    if (confirmed) { toast('คืน ' + be(confirmed) + ' ยืนยันว่าอยู่เวรแล้ว กรุณายกเลิกการยืนยันก่อน'); return; }
+    state.noDuty = ranges;
+    pendingReason = reason;
+    commit();
+    toast(reason + 'แล้ว อย่าลืมกด "บันทึก"');
+  }
 
   // เมตาของเครื่องนี้ (ไม่อยู่ในไฟล์สำรอง): เวลาและลายนิ้วมือของการสำรองล่าสุด
   const KEY_META = 'sod-v2-meta', KEY_HISTORY = 'sod-v2-history';
@@ -1655,7 +1684,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const pill = !st.nights ? '' : isClosed(view.ym) ? '<span class="pill">🔒 ปิดเดือนแล้ว</span>' : c.errN ? '<span class="pill pill-err">ผิด ' + c.errN + '</span>'
       : c.pendN ? '<span class="pill pill-warn">รอ ' + c.pendN + ' คืน</span>' : '<span class="pill">✓ ผ่านครบ</span>';
     const d = localToday(), ns = state.schedule[d] || [];
-    const who = !S.isDutyNight(state, d) ? '<span class="hero-none">ไม่มีเวร</span>'
+    const who = !S.isDutyNight(state, d) ? '<span class="hero-none">' + offLabel(d) + '</span>'
       : ns.length ? ns.map((n) => '<span class="hero-name"><i class="dot" style="background:' + color(n) + '"></i>ครู' + esc(n) + '</span>').join('')
       : '<span class="hero-none">ยังไม่จัด</span>';
     return '<div class="hero-top"><span class="logo" aria-hidden="true">🌙</span><div class="hello"><h1>สวัสดี หัวหน้าหอ</h1><p>v' + APP_VERSION + ' · ตารางเวรหอนอน หอฟ้าทะลายโจร</p></div>' +
@@ -1702,7 +1731,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const genders = S.planGenders(state, days.filter((d) => S.isDutyNight(state, d)));
     const cards = days.map((d) => {
       const top = '<span class="wkc-top"><b>' + Number(d.slice(8)) + '</b><span>' + S.THAI_DOW[S.dow(d)] + '<br>' + S.SHORT_MONTH[Number(d.slice(5, 7)) - 1] + '</span>' + (d === t ? '<em>คืนนี้</em>' : d === S.addDays(t, -1) ? '<em>เมื่อคืน</em>' : d < t ? '<em>ผ่านแล้ว</em>' : '') + '</span>';
-      if (!S.isDutyNight(state, d)) return '<div class="wkc off' + (d < t ? ' past' : '') + (d === t ? ' is-today' : '') + (view.focus && d === f ? ' is-focus' : '') + '">' + top + '<span class="wkc-bot"><span class="muted">ไม่มีเวร</span></span></div>';
+      if (!S.isDutyNight(state, d)) return '<div class="wkc off' + (d < t ? ' past' : '') + (d === t ? ' is-today' : '') + (view.focus && d === f ? ' is-focus' : '') + '">' + top + '<span class="wkc-bot"><span class="muted">' + offLabel(d) + '</span></span></div>';
       const ns = state.schedule[d] || [], g = ns.length ? (S.nightGender(state, d) || genders[d]) : genders[d];
       return '<button class="wkc wkc-' + g + (d < t ? ' past' : '') + (d === t ? ' is-today' : '') + (view.focus && d === f ? ' is-focus' : '') + '" data-action="edit" data-date="' + d + '">' + top + '<span class="wkc-bot"><span class="wkc-tags">' + gtag(g) + '<span class="wkc-dg">กลุ่ม ' + dgText(d) + '</span>' + (S.holidayName(state, d) ? '<span class="tagx hol">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (state.locked[d] ? ' 🔒' : '') + (state.confirmed[d] ? ' ✔' : '') + '</span>' +
         (ns.length ? ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') : '<span class="pend">รอหัวหน้าหอ</span>') + '</span></button>';
@@ -1767,7 +1796,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       // ท้ายช่อง: เลขกลุ่มเวรกลางวัน (ซ้าย) กับปุ่มยืนยัน (ขวา) แยกจากเลขวันที่ที่หัวช่อง · ล็อก = โทนสีช่อง (lk) · ยืนยัน = กรอบเขียวสว่าง (cfm)
       const foot = (ns) => '<span class="cfoot"><span class="dg" title="เวรกลางวันกลุ่ม ' + dgText(d) + '"><i class="gf">กลุ่ม </i><i class="gs">ก.</i>' + dgText(d) + '</span>' + cfBtn(d, ns) + '</span>';
       const tone = (state.locked[d] ? ' lk' : '') + (state.confirmed[d] ? ' cfm' : '');
-      if (!S.isDutyNight(state, d)) { cells += '<div class="cell off' + cls + '">' + head + '<span class="body"><span class="muted">ไม่มีเวร</span></span>' + foot([]) + '</div>'; return; }
+      if (!S.isDutyNight(state, d)) { cells += '<div class="cell off' + cls + '" data-date="' + d + '">' + head + '<span class="body"><span class="muted">' + offLabel(d) + '</span></span>' + foot([]) + '</div>'; return; }
       const ns = state.schedule[d] || [];
       const g = ns.length ? (S.nightGender(state, d) || genders[d]) : genders[d];
       const b = by[d], changed = (monthInfo(view.ym).changes || []).some((c) => c.date === d);
@@ -2154,15 +2183,16 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<label class="f">วันเริ่มเวรนอนแรก<input type="date" data-set="firstNightDate" value="' + state.firstNightDate + '"></label>' +
       '<label class="f">คืนแรกเป็นชุด<select data-set="firstNightGender"><option value="F"' + (state.firstNightGender === 'F' ? ' selected' : '') + '>หญิง (ญญ)</option><option value="M"' + (state.firstNightGender === 'M' ? ' selected' : '') + '>ชาย (ชช)</option></select></label></div>' +
       '<p class="muted">ชุดของคืนต่อๆ ไปสลับต่อจากคืนล่าสุดที่มีเวร ค่า "คืนแรกเป็นชุด" ใช้เฉพาะเมื่อยังไม่มีตารางก่อนหน้า</p></div>' +
+      '<div class="card"><h2>ช่วงงดเวรหอนอน</h2>' +
+      '<p class="muted">งดตั้งแต่คืนวันเริ่มงดเวรถึงคืนก่อนนักเรียนกลับเข้าหอ</p>' +
+      '<div class="row"><label class="f">วันเริ่มงดเวร<input type="date" id="ndFrom"></label><label class="f">วันที่นักเรียนกลับเข้าหอ<input type="date" id="ndResume"></label><button class="btn" data-action="add-noduty">เพิ่มช่วงงดเวร</button></div>' +
+      (state.noDuty.length ? '<div class="chips-inline">' + state.noDuty.map((r, i) => '<span class="tag">งดเวร ' + be(r.from) + ' – ' + be(r.to) + '<button data-action="del-noduty" data-i="' + i + '" aria-label="ลบช่วงงดเวร ' + be(r.from) + ' ถึง ' + be(r.to) + '">×</button></span>').join('') + '</div>' : '') + '</div>' +
       termsCard() + holidaysCard() +
       '<details class="card legacy"' + ((state.terms || []).length ? '' : ' open') + '><summary><h2>จุดตั้งต้นเวรกลางวันแบบเดิม' + ((state.terms || []).length ? ' (ใช้กับช่วงก่อนเทอมแรกเท่านั้น)' : ' (ใช้จนกว่าจะตั้งเทอม)') + '</h2></summary>' + anchorRows +
       '<div class="row" style="margin-top:8px"><button class="btn" data-action="add-anchor">+ เพิ่มจุดตั้งต้นใหม่</button></div>' +
       '<p class="muted">จุดตั้งต้น = ตั้งแต่วันที่ระบุ กลุ่มของวันนั้นเป็นเลขนี้ แล้วหมุน 1–6 ทุกวัน จนถึงจุดถัดไป <strong>เมื่อตารางเวรกลางวันถูกตั้งต้นใหม่ ให้ "เพิ่มจุดใหม่" อย่าแก้จุดเก่า</strong> เดือนที่ผ่านมาจะได้ไม่เปลี่ยน (การแก้จุดเก่ากระทบการตรวจย้อนหลัง)</p>' +
       '<p class="muted">ตรวจ 7 วันจากจุดล่าสุด: ' + preview + '</p>' +
       '<p class="muted" style="margin-bottom:0">กลุ่มเวรกลางวันของครูแต่ละคน แก้ที่แท็บ <strong>ครู</strong></p></details>' +
-      '<div class="card"><h2>ช่วงงดเวร (เช่น ปิดเทอม)</h2>' +
-      '<div class="chips-inline">' + (state.noDuty.length ? state.noDuty.map((r, i) => '<span class="tag">' + be(r.from) + ' – ' + be(r.to) + '<button data-action="del-noduty" data-i="' + i + '" aria-label="ลบ">×</button></span>').join('') : '<span class="muted">ไม่มี</span>') + '</div>' +
-      '<div class="row"><label class="f">จากวันที่<input type="date" id="ndFrom"></label><label class="f">ถึงวันที่<input type="date" id="ndTo"></label><button class="btn" data-action="add-noduty">เพิ่ม</button></div></div>' +
       '<div class="card"><h2>สำรอง / นำเข้าข้อมูล</h2><p class="muted">ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น · ' + (meta.lastBackupAt ? 'สำรองล่าสุด ' + dt(meta.lastBackupAt) : 'ยังไม่เคยสำรอง') + '</p>' +
       '<p class="muted">ก่อนสำรอง ควรกด "บันทึก" ก่อน ไฟล์ที่ได้ชื่อมีวันที่-เวลา เก็บไว้ในโฟลเดอร์ที่ซิงก์ข้ามเครื่อง (เช่น iCloud Drive) · การนำเข้า <strong>แทนที่ข้อมูลทั้งหมด ไม่ใช่รวมข้อมูล</strong></p><div class="row">' +
       '<button class="btn primary" data-action="export-json">สำรองข้อมูล</button><button class="btn" data-action="import-json">นำเข้าข้อมูล</button><button class="btn danger" data-action="reset">ล้างข้อมูลทั้งหมด</button></div></div>' +
@@ -2322,6 +2352,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     return list.length ? list.map((i) => '<div class="' + i.level + '"><strong>' + be(i.date) + '</strong> ' + i.rule + ': ' + esc(i.msg) + '</div>').join('') : '<div class="okmsg">ผ่านเงื่อนไขพื้นฐาน</div>';
   }
   function openDay(date) {
+    if (S.noDutyAt(state, date) && !state.confirmed[date]) { toast('คืนนี้งดเวร'); return; }
     if (isClosed(date)) { toast('เดือนนี้ปิดแล้ว แก้ตารางไม่ได้ (เปิดเดือนอีกครั้งที่แท็บสรุป)'); return; }
     const ns = state.schedule[date] || [];
     if (state.confirmed[date]) { // ยืนยันว่าอยู่จริงแล้ว: ล็อกชื่อ ต้องยกเลิกการยืนยันก่อนแก้
@@ -2362,7 +2393,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   function nightOptions(sel) {
     const { start, end } = monthRange();
-    return S.range(start, end).filter((d) => (state.schedule[d] || []).length).map((d) => '<option value="' + d + '"' + (d === sel ? ' selected' : '') + '>' + Number(d.slice(8)) + ' ' + S.THAI_DOW[S.dow(d)] + ' · ' + state.schedule[d].map((n) => 'ครู' + n).join('/') + '</option>').join('');
+    return S.range(start, end).filter((d) => !S.noDutyAt(state, d) && (state.schedule[d] || []).length).map((d) => '<option value="' + d + '"' + (d === sel ? ' selected' : '') + '>' + Number(d.slice(8)) + ' ' + S.THAI_DOW[S.dow(d)] + ' · ' + state.schedule[d].map((n) => 'ครู' + n).join('/') + '</option>').join('');
   }
   function personOptions(date) { return (state.schedule[date] || []).map((n) => '<option value="' + esc(n) + '">ครู' + esc(n) + '</option>').join(''); }
   // ---------- ส่งตารางไป LINE: ภาพวาดบน canvas ในเครื่อง (ไม่ส่งข้อมูลออก) + ข้อความ ----------
@@ -2406,7 +2437,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       x.strokeStyle = hn ? '#F48FB1' : '#D7E2DC'; x.lineWidth = hn ? 2.5 : 1.5; x.stroke();
       x.textAlign = 'left'; x.font = '700 30px ' + FONT; x.fillStyle = col === 0 || col === 6 || hn ? '#C2185B' : '#10261F'; x.fillText(String(Number(d.slice(8))), cx + 12, cy + 26);
       pill(x, 'กลุ่ม ' + dgText(d), cx + w - 10, cy + 12, 28, '#E2EEE8', '#2F5D50', 600, 18, 'right');
-      if (!duty) { x.textAlign = 'left'; x.font = '400 20px ' + FONT; x.fillStyle = '#8FA39A'; x.fillText('ไม่มีเวร', cx + 12, cy + 74); continue; }
+      if (!duty) { x.textAlign = 'left'; x.font = '400 20px ' + FONT; x.fillStyle = '#8FA39A'; x.fillText(offLabel(d), cx + 12, cy + 74); continue; }
       const ns = state.schedule[d] || [];
       let tx = cx + 12;
       if (hn) tx += pill(x, 'หยุด', tx, cy + 46, 24, '#FDE5EC', '#C2185B', 700, 16) + 6;
@@ -2562,7 +2593,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   function openSwap() {
     if (isClosed(view.ym)) { toast('เดือน' + ymLabel(view.ym) + ' ปิดแล้ว แก้ตารางไม่ได้ (เปิดเดือนอีกครั้งที่แท็บสรุป)'); return; }
     const { start, end } = monthRange();
-    const ds = S.range(start, end).filter((d) => (state.schedule[d] || []).length);
+    const ds = S.range(start, end).filter((d) => !S.noDutyAt(state, d) && (state.schedule[d] || []).length);
     if (ds.length < 2) { toast('ต้องมีตารางอย่างน้อย 2 คืนในเดือนนี้'); return; }
     dlg().innerHTML = '<form method="dialog" data-form="swap"><h3>สลับครูระหว่างสองคืน</h3><p class="muted" style="margin:0">เลือกครู 1 คนจากแต่ละคืน แล้วสลับที่กัน ระบบตรวจเงื่อนไขให้ก่อน คุณเป็นผู้ตัดสินใจ</p>' +
       '<div class="stack" style="margin-top:10px"><div class="row"><label class="f">คืนที่ 1<select id="swDa">' + nightOptions(ds[0]) + '</select></label><label class="f">ครู<select id="swNa">' + personOptions(ds[0]) + '</select></label></div>' +
@@ -2687,13 +2718,13 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       }
       case 'clear':
         if (isClosed(view.ym)) { toast('เดือน' + ymLabel(view.ym) + ' ปิดแล้ว แก้ตารางไม่ได้ (เปิดเดือนอีกครั้งที่แท็บสรุป)'); break; }
-        if (confirm('ล้างทุกคืนที่ไม่ได้ล็อกในเดือนนี้หรือไม่? (คืนที่ล็อกและเวรเดี่ยวไม่ถูกล้าง)')) { const { start, end } = monthRange(); pendingReason = 'ล้างคืนที่ไม่ล็อก'; S.range(start, end).forEach((d) => { if (!state.locked[d] && !state.single[d] && !state.confirmed[d]) delete state.schedule[d]; }); commit(); }
+        if (confirm('ล้างทุกคืนที่ไม่ได้ล็อกในเดือนนี้หรือไม่? (คืนที่ล็อกและเวรเดี่ยวไม่ถูกล้าง)')) { const { start, end } = monthRange(); pendingReason = 'ล้างคืนที่ไม่ล็อก'; S.range(start, end).forEach((d) => { if (!S.noDutyAt(state, d) && !state.locked[d] && !state.single[d] && !state.confirmed[d]) delete state.schedule[d]; }); commit(); }
         break;
       case 'announce': {
         const { start, end } = monthRange(), errs = S.validateAck(state, start, end).open.filter((i) => i.level === 'error').length;
         const empty = S.range(start, end).filter((d) => S.isDutyNight(state, d) && !(state.schedule[d] || []).length).length;
         if (!confirm('ประกาศตาราง' + ymLabel(view.ym) + '?\nระบบจะเก็บสำเนาตารางตอนนี้ และบันทึกทุกการเปลี่ยนเวรหลังจากนี้' + (errs ? '\n⚠ ยังมีรายการผิดเงื่อนไข ' + errs + ' รายการ' : '') + (empty ? '\n⚠ ยังไม่มีครู ' + empty + ' คืน' : ''))) break;
-        const ann = {}; S.range(start, end).forEach((d) => { if ((state.schedule[d] || []).length) ann[d] = state.schedule[d].slice(); });
+        const ann = {}; S.range(start, end).forEach((d) => { if (!S.noDutyAt(state, d) && (state.schedule[d] || []).length) ann[d] = state.schedule[d].slice(); });
         state.months[view.ym] = Object.assign({}, monthInfo(view.ym), { announcedAt: new Date().toISOString(), announced: ann });
         state.months[view.ym].changes = state.months[view.ym].changes || [];
         commit(); toast('ประกาศแล้ว อย่าลืมกด "บันทึก" แล้วส่งตารางให้ครู'); if ($('#dlg form[data-form=share]')) openShare(); break;
@@ -2823,11 +2854,16 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       case 'hol-del': delete state.holidays[el.dataset.date]; commit(); break;
       case 'hol-off': state.holidays[el.dataset.date] = null; commit(); break;
       case 'add-noduty': {
-        const f = $('#ndFrom').value, t = $('#ndTo').value || f;
-        if (!f || t < f) { toast('กรุณาเลือกวันที่ให้ถูกต้อง'); break; }
-        state.noDuty.push({ from: f, to: t }); commit(); break;
+        const r = S.noDutyRange($('#ndFrom').value, $('#ndResume').value);
+        if (!r) { toast('กรุณาเลือกทั้งสองวัน โดยวันที่นักเรียนกลับต้องอยู่หลังวันเริ่มงดเวร'); break; }
+        setNoDuty(state.noDuty.concat(r), r, 'เพิ่มช่วงงดเวร');
+        break;
       }
-      case 'del-noduty': state.noDuty.splice(Number(el.dataset.i), 1); commit(); break;
+      case 'del-noduty': {
+        const i = Number(el.dataset.i), r = state.noDuty[i];
+        if (r) setNoDuty(state.noDuty.filter((_, j) => j !== i), r, 'ลบช่วงงดเวร');
+        break;
+      }
       case 'add-anchor': {
         const list = state.dayGroups.anchors; let d = today;
         while (list.some((x) => x.date === d)) d = S.addDays(d, 1);
