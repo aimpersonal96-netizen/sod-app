@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.19.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.20.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -228,7 +228,7 @@ button.btn.sm { min-height: 28px; padding: 1px 12px; font-size: .8rem; }
 .cell.has-warn { border-color: var(--warn); box-shadow: inset 0 0 0 1px var(--warn); background: var(--warn-bg); }
 .cell .body { display: flex; flex-direction: column; gap: 3px; align-items: flex-start; }
 .cell .chips { display: flex; flex-direction: column; gap: 3px; width: 100%; }
-.chip { display: block; border-radius: 999px; padding: 1px 10px; font-size: .88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chip { display: block; border-radius: 999px; padding: 1px 10px; font-size: .88rem; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; box-shadow: inset 0 0 0 1px #10261f26; }
 .pend { font-size: .82rem; font-weight: 700; color: var(--warn); }
 .wk { display: none; }
 
@@ -435,6 +435,9 @@ button.btn[disabled] { opacity: .5; cursor: not-allowed; }
 .tc-actions { display: flex; flex-wrap: wrap; gap: 8px; }
 .tc-actions .btn.on { box-shadow: inset 0 0 0 2px currentColor; }
 .tc-panel { margin-top: 12px; padding-top: 12px; border-top: 1px dashed var(--line-soft); }
+.tc-color { display: flex; flex-wrap: wrap; align-items: end; gap: 8px 12px; margin-top: 12px; }
+.tc-color input[type=color] { width: 100%; min-width: 72px; height: 44px; padding: 4px; border: 1.5px solid var(--line); border-radius: 12px; background: var(--field); cursor: pointer; }
+.tc-color .muted { align-self: end; padding: 8px 0; font-size: .85rem; }
 button.btn.st-red { background: var(--err-bg); color: var(--err); border-color: #E7A5A5; }
 button.btn.st-yellow { background: #FFF1B8; color: #7A5A00; border-color: #E9CF6A; }
 button.btn.st-gray { background: var(--na-bg); color: #4B5A54; }
@@ -514,7 +517,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.19.0';
+  const VERSION = '1.20.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -557,7 +560,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       updatedAt: null,               // เวลาที่กดบันทึกล่าสุด (ISO) ใช้เทียบไฟล์สำรอง
       dormName: 'หอฟ้าทะลายโจร',
       // รายชื่อครู: หัวหน้าหอกรอกเองที่แท็บครู (ไม่ใส่ชื่อในโค้ด เพราะโค้ดเผยแพร่ใน repo สาธารณะ)
-      // { name: ชื่อเล่น (ใช้อ้างอิงในตาราง), gender: 'M'|'F', prefix: 'นาย'|'นาง'|'นางสาว'|'', fullName: ชื่อ-สกุลจริง, active: ยังอยู่เวร }
+      // { name: ชื่อเล่น (ใช้อ้างอิงในตาราง), gender: 'M'|'F', prefix: 'นาย'|'นาง'|'นางสาว'|'', fullName: ชื่อ-สกุลจริง, active: ยังอยู่เวร, color?: สีประจำตัว }
       staff: [],
       payer: { prefix: '', fullName: '' }, // ผู้จ่ายเงิน (หัวหน้าหอ) ใช้ลงชื่อในใบรับเงิน
       // เวรกลางวัน: หมุนกลุ่ม 1–6 ทุกวัน (กลุ่ม 3 ไม่มีครูหอ)
@@ -628,6 +631,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const a = best || first; // วันก่อนจุดแรก: ขยายย้อนหลังจากจุดแรก
     return (((diffDays(date, a.date) + a.group - 1) % 6) + 6) % 6 + 1;
   };
+  const normalizeStaffColor = (value) => typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value) ? value.toUpperCase() : '';
   const isSupportedVersion = (v) => v === 2 || v === 3 || v === 4;
   // แปลงข้อมูลเก่าเป็นเวอร์ชันปัจจุบัน ไม่แก้ต้นฉบับ
   // 2 → 3: anchorDate/anchorGroup ค่าเดียว → anchors หลายจุด · 3 → 4: ครูมี prefix/fullName/active และมี payer
@@ -637,7 +641,13 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     if ((!Array.isArray(dg.anchors) || !dg.anchors.length) && dg.anchorDate && dg.anchorGroup) dg.anchors = [{ date: dg.anchorDate, group: Number(dg.anchorGroup) }];
     delete dg.anchorDate; delete dg.anchorGroup;
     if (Array.isArray(dg.anchors)) dg.anchors = dg.anchors.filter((a) => a && isIso(a.date) && a.group >= 1 && a.group <= 6).map((a) => ({ date: a.date, group: Number(a.group) })).sort((x, y) => (x.date < y.date ? -1 : x.date > y.date ? 1 : 0));
-    if (Array.isArray(o.staff)) o.staff = o.staff.map((x) => Object.assign({ prefix: '', fullName: '' }, x, { active: x.active !== false }));
+    if (Array.isArray(o.staff)) o.staff = o.staff.map((x) => {
+      const s = Object.assign({ prefix: '', fullName: '' }, x, { active: x.active !== false });
+      const color = normalizeStaffColor(s.color);
+      if (color) s.color = color;
+      else delete s.color;
+      return s;
+    });
     o.payer = Object.assign({ prefix: '', fullName: '' }, o.payer);
     o.single = o.single || {}; o.months = o.months || {}; o.confirmed = o.confirmed || {};
     o.pay = Object.assign({ mode: 'equal', weekday: 200, holiday: 420 }, o.pay);
@@ -1226,7 +1236,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   return { VERSION, SCHEMA, isSupportedVersion, migrate, THAI_DOW, THAI_MONTH, SHORT_MONTH, GENDER_LABEL, GENDER_SHORT,
     parse, fmt, addDays, diffDays, dow, range, isIso, monthOf, monthRange, addMonth,
-    defaultState, activeStaff, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, noDutyRange, noDutyAt, excludedReason, eligible,
+    defaultState, activeStaff, normalizeStaffColor, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, noDutyRange, noDutyAt, excludedReason, eligible,
     validate, ackKey, ackable, validateAck, dutyReport, REPORT_DEFAULT, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
     summarizeState, backupFileName, compareBackup, hashString, pushHistory,
     b64encodeUtf8, b64decodeUtf8, GhError, ghValidate, ghGet, ghPut };
@@ -1255,6 +1265,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li>เปิดลิงก์แอปใน <b><span class="tech-pill">Safari</span></b> บน <span class="tech-pill">iPhone</span> แล้วกด <b>แชร์ → เพิ่มไปยังหน้าจอโฮม</b> จะได้ไอคอนแอป</li>
     <li><b>นำข้อมูลเดิมเข้า</b> (ถ้ามี): แท็บ <b>ตั้งค่า</b> → นำเข้าไฟล์สำรอง (<span class="tech-pill">.json</span>) หรือ ซิงก์ <span class="tech-pill">GitHub</span> → ดึงข้อมูล</li>
     <li>แท็บ <b>ครู</b>: เพิ่ม/แก้ครู (ชื่อเล่น คำนำหน้า ชื่อ-สกุลจริง ชุดชาย/หญิง กลุ่มเวรกลางวัน) · ครูย้ายออก ให้เอาเครื่องหมาย "ยังอยู่เวร" ออก (ประวัติเดิมยังอยู่)</li>
+    <li><b>กำหนดสีประจำตัว</b> ที่แท็บ <b>ครู → แก้ไข</b> แตะช่องสีเพื่อเลือกเอง หรือกด <b>ใช้สีอัตโนมัติ</b> แล้วกด <b>บันทึก</b></li>
     <li>แท็บ <b>ตั้งค่า</b>:
       <ul>
         <li><b>เทอม</b>: คืนเวรแรก–คืนเวรสุดท้าย และวันที่เวรกลางวันเริ่ม + กลุ่มของวันนั้น (นอกเทอม = ไม่มีเวรนอน · เวรสะสมนับใหม่ทุกเทอม)</li>
@@ -1498,7 +1509,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.19.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.20.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1618,17 +1629,22 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   const dtShort = (iso) => { if (!iso) return '–'; const d = new Date(iso); const same = d.toDateString() === new Date().toDateString(); return (same ? '' : d.getDate() + ' ' + S.SHORT_MONTH[d.getMonth()] + ' ') + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const dt = (iso) => { if (!iso) return '–'; const d = new Date(iso); return d.getDate() + ' ' + S.SHORT_MONTH[d.getMonth()] + ' ' + (d.getFullYear() + 543) + ' ' + p2(d.getHours()) + ':' + p2(d.getMinutes()); };
   const names = () => state.staff.map((s) => s.name);
-  // สีประจำตัวครู (พาเลตภาพ 4): ชาย = โทนเย็น (ฟ้า/ฟ้าอมเขียว/คราม) · หญิง = โทนชมพูหวาน
-  const PALETTE = { M: ['#43A5F4', '#27C7DA', '#5C6AC1', '#26A69A'], F: ['#F48FB1', '#ED417A', '#CE92D9', '#EF9A9A'] };
+  // เรียงสีต่างเฉดและระดับความสว่าง เพื่อให้ป้ายชื่อครูที่อยู่ติดกันแยกได้ง่าย
+  const PALETTE = [
+    '#2044AC', '#F4AB29', '#147D55', '#C51D73', '#6B35B8', '#4CCCF0',
+    '#AD3727', '#A7C447', '#45546C', '#D5A4EF', '#845222', '#FFD0A7'
+  ];
   const color = (name) => {
-    const s = state.staff.find((x) => x.name === name);
-    if (!s) return '#B2B3B2';
-    const idx = state.staff.filter((x) => x.gender === s.gender).findIndex((x) => x.name === name);
-    return PALETTE[s.gender][idx % PALETTE[s.gender].length];
+    const idx = state.staff.findIndex((s) => s.name === name);
+    if (idx < 0) return '#B2B3B2';
+    return S.normalizeStaffColor(state.staff[idx].color) || PALETTE[idx % PALETTE.length];
   };
-  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
-  const textOn = (hex) => { const l = lum(hex); return (1.05) / (l + 0.05) >= (l + 0.05) / (lum('#1B2250') + 0.05) ? '#ffffff' : '#1B2250'; };
-  const chipStyle = (name) => 'background:' + color(name) + ';color:' + textOn(color(name));
+  const lum = (hex) => { const c = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4))); return 0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]; };
+  const textOn = (hex) => lum(hex) > 0.179 ? '#000000' : '#FFFFFF';
+  const chipStyle = (name) => {
+    const bg = color(name);
+    return 'background:' + bg + ';color:' + textOn(bg);
+  };
   const gtag = (g) => '<span class="gt gt-' + g + '">' + S.GENDER_SHORT[g] + '</span>';
   function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.add('show'); clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200); }
   function download(filename, text, type) {
@@ -2065,7 +2081,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         '<label class="f">คำนำหน้า<select data-staff="prefix" data-i="' + i + '">' + prefixOptions(s.prefix) + '</select></label>' +
         '<label class="f wide">ชื่อ-สกุลจริง (ใช้ในใบรับเงิน)<input type="text" data-staff="fullName" data-i="' + i + '" value="' + esc(s.fullName || '') + '" placeholder="เช่น สมชาย ใจดี" autocomplete="off"></label>' +
         '<label class="f">ชุด<select data-staff="gender" data-i="' + i + '">' + opt('M', 'ชาย (ชช)', s.gender) + opt('F', 'หญิง (ญญ)', s.gender) + '</select></label>' +
-        '<label class="f">เวรกลางวันกลุ่ม<select data-daygroup="' + nm + '">' + groups(state.dayGroups.of[s.name]) + '</select></label></div></div>';
+        '<label class="f">เวรกลางวันกลุ่ม<select data-daygroup="' + nm + '">' + groups(state.dayGroups.of[s.name]) + '</select></label></div>' +
+        '<div class="tc-color"><label class="f">สีประจำตัว<input type="color" data-staff="color" data-i="' + i + '" value="' + color(s.name) + '"></label>' +
+        (S.normalizeStaffColor(s.color) ? '<button type="button" class="btn" data-action="t-color-reset" data-name="' + nm + '">ใช้สีอัตโนมัติ</button>' : '<span class="muted">สีอัตโนมัติ</span>') + '</div></div>';
     } else if (open === 'move') {
       panel = '<div class="tc-panel"><p class="muted" style="margin:0 0 8px">ย้ายออก = เอาออกจากการจัดเวรต่อไป (ตารางและค่าตอบแทนเดือนเก่ายังอยู่ครบ)</p><div class="row">' +
         (out ? '' : '<button class="btn" data-action="t-move" data-name="' + nm + '" data-to="dorm">ย้ายหอ</button><button class="btn" data-action="t-move" data-name="' + nm + '" data-to="school">ย้ายโรงเรียน</button>') +
@@ -2785,6 +2803,13 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         view.tpanel = view.tpanel && view.tpanel.name === name && view.tpanel.what === w ? null : { name, what: w };
         render(); break;
       }
+      case 't-color-reset': {
+        const s = staffOf(name);
+        if (!s) break;
+        delete s.color;
+        commit();
+        break;
+      }
       case 't-move': {
         const s = state.staff.find((x) => x.name === name), to = el.dataset.to;
         if (!s || !MOVE_LABEL[to]) break;
@@ -2804,6 +2829,18 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       }
       case 'export-csv': {
         const { start, end } = monthRange();
+        const rows = [['วันที่', 'วัน', 'เวรกลางวันกลุ่ม', 'ชุด', 'ครูคนที่ 1', 'ครูคนที่ 2']];
+        S.range(start, end).filter((d) => S.isDutyNight(state, d)).forEach((d) => {
+          const [first, second] = state.schedule[d] || [], gender = S.nightGender(state, d);
+          rows.push([be(d), S.THAI_DOW[S.dow(d)], dgText(d), gender ? S.GENDER_LABEL[gender] : '',
+            first ? 'ครู' + first : '', second ? 'ครู' + second : '']);
+        });
+        download('sod-schedule-' + view.ym + '.csv', csv(rows), 'text/csv;charset=utf-8');
+        break;
+      }
+      case 'export-pay': {
+        const p = S.payroll(state, view.ym);
+        const sm = (k) => p.rows.reduce((a, r) => a + r[k], 0);
         const rows = [['ครู', 'ชุด', 'จำนวนเวร', 'คืนธรรมดา', 'คืนวันหยุด', 'เวรเดี่ยว', 'จำนวนส่วน', 'ยืนยันอยู่จริง (คืน)', 'สะสมตามระเบียบที่ยืนยัน (บาท)', 'ตามระเบียบทั้งเดือน (บาท)', 'ค่าตอบแทนที่จ่าย (บาท)']].concat(p.rows.map((r) => ['ครู' + r.name, S.GENDER_LABEL[r.gender], r.count, r.weekdayNights, r.holidayNights, r.singles, r.shares, r.confirmedNights, r.confirmedPay.toFixed(2), r.byRate.toFixed(2), r.pay === null ? '' : r.pay.toFixed(2)]));
         rows.push(['รวม', '', sm('count'), sm('weekdayNights'), sm('holidayNights'), sm('singles'), sm('shares'), sm('confirmedNights'), p.confirmedTotal.toFixed(2), p.expected.toFixed(2), p.total === null ? '' : p.total.toFixed(2)]);
         rows.push(['วิธีจ่าย', modeName(p.mode), 'คืนธรรมดา ' + p.rates.weekday, 'คืนวันหยุด ' + p.rates.holiday, '', '', 'จำนวนคืน ' + p.nights, '', '', 'ยอดที่ได้รับ', p.amount === null ? '' : p.amount]);
@@ -2926,6 +2963,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       } else if (f === 'gender') {
         if (S.staffUsage(state, s.name) && !confirm('ครู' + s.name + ' มีตารางเวรอยู่แล้ว การเปลี่ยนชุดจะทำให้ตรวจตารางเดิมใหม่ (อาจขึ้นว่าผิดเงื่อนไข) ต้องการเปลี่ยนไหม?')) { render(); return; }
         s.gender = t.value; commit();
+      } else if (f === 'color') {
+        const picked = S.normalizeStaffColor(t.value);
+        if (picked) { s.color = picked; commit(); }
       } else if (f === 'active') { s.active = t.checked; commit(); }
       else { s[f] = t.value.trim(); commitSoft(); }
     }
