@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.20.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.21.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -495,6 +495,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 /* ป้ายเปลี่ยนหลังประกาศในหน้าต่างของคืน (1.18.0) */
 .swapnote { display: flex; flex-direction: column; gap: 3px; margin: 10px 0; padding: 10px 12px; border-radius: 12px; background: #EEF3FB; border: 1.5px solid #B9CBEA; color: #2B4C8C; font-size: .85rem; }
 .swapnote .muted { color: #4A5F86; }
+/* ปุ่มในแถบสถานะเดือน (ประกาศใหม่ทับ + ดูบันทึก) */
+.mstat-btns { display: inline-flex; flex-wrap: wrap; gap: 6px; }
 </style>
 </head>
 <body>
@@ -517,7 +519,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.20.0';
+  const VERSION = '1.21.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -578,7 +580,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       locked: {},                    // { วันที่: true } ตัวสร้างอัตโนมัติไม่แตะ
       confirmed: {},                 // { วันที่: เวลาที่ยืนยัน } หัวหน้าหอยืนยันว่าครูอยู่เวรจริงแล้ว (ล็อกชื่อ ตัวสร้าง/สลับ/ล้างไม่แตะ จนกว่าจะยกเลิกการยืนยัน)
       single: {},                    // { วันที่: true } เวรเดี่ยว: นักเรียนไม่ถึงเกณฑ์ ครูอยู่คนเดียว ได้ค่าตอบแทน 2 ส่วน (ตัวสร้างไม่แตะ)
-      months: {},                    // { 'yyyy-mm': { announcedAt, announced: {วันที่: [ชื่อ]}, changes: [{at, date, from, to, reason}], closedAt, pay: {mode, weekday, holiday} } } (pay.mode = วิธีจ่ายที่เลือกของเดือน ปิดเดือนแล้วเก็บอัตราด้วย)
+      months: {},                    // { 'yyyy-mm': { announcedAt, announced: {วันที่: [ชื่อ]}, changes: [{at, date, from, to, reason}], history: [{announcedAt, announced, changes, replacedAt}] (สำเนาที่ถูกประกาศใหม่ทับ), closedAt, pay: {mode, weekday, holiday} } } (pay.mode = วิธีจ่ายที่เลือกของเดือน ปิดเดือนแล้วเก็บอัตราด้วย)
       terms: [],                     // [{name, from, to, dayStart, dayGroup}] เทอม: คืนเวรแรก-คืนเวรสุดท้าย และเวรกลางวันเริ่มวัน dayStart เป็นกลุ่ม dayGroup (ปิดเทอม = ไม่มีเวร)
       holidays: {},                  // { วันที่: 'ชื่อวันหยุด' | null } เพิ่มวันหยุด (เช่น วันพระ วันหยุดชดเชย) หรือ null = ยกเลิกวันหยุดตายตัววันนั้น
       sick: {},                      // { ชื่อ: [วันที่] } ป่วย (ปุ่มม่วง): ห้ามจัดเฉพาะวันที่ครูขอ ไม่มีคืนพักต่อให้
@@ -1045,8 +1047,26 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     Object.values(st.months || {}).forEach((m) => {   // ตารางที่ประกาศ และบันทึกการเปลี่ยนเวร ใช้ชื่อใหม่ด้วย
       if (m.announced) Object.keys(m.announced).forEach((d) => { m.announced[d] = swap(m.announced[d]); });
       (m.changes || []).forEach((c) => { c.from = swap(c.from); c.to = swap(c.to); });
+      (m.history || []).forEach((h) => {
+        if (h.announced) Object.keys(h.announced).forEach((d) => { h.announced[d] = swap(h.announced[d]); });
+        (h.changes || []).forEach((c) => { c.from = swap(c.from); c.to = swap(c.to); });
+      });
     });
     return { ok: true, state: st };
+  }
+  // ประกาศตารางเดือน ym: เก็บสำเนาตารางทุกคืนที่มีครูตอนนี้ และเริ่มบันทึกการเปลี่ยนหลังประกาศใหม่
+  // ถ้าเดือนนั้นประกาศไว้แล้ว = ประกาศใหม่ทับ: สำเนาเดิมและบันทึกการเปลี่ยนของรอบเดิมถูกเก็บใน history (ไม่หาย)
+  // คืนค่าข้อมูลสถานะเดือนใหม่ (ไม่แก้ state เดิม); เดือนที่ปิดแล้วต้องเปิดเดือนก่อน
+  function announceMonth(state, ym, atISO) {
+    const cur = (state.months || {})[ym] || {};
+    if (cur.closedAt) return { ok: false, reason: 'closed' };
+    const { start, end } = monthRange(ym), ann = {};
+    range(start, end).forEach((d) => { const ns = state.schedule[d]; if (!noDutyAt(state, d) && ns && ns.length) ann[d] = ns.slice(); });
+    const next = Object.assign({}, cur, { announcedAt: atISO, announced: ann, changes: [] });
+    if (cur.announcedAt) {
+      next.history = (cur.history || []).concat([{ announcedAt: cur.announcedAt, announced: cur.announced || {}, changes: cur.changes || [], replacedAt: atISO }]);
+    }
+    return { ok: true, month: next, replaced: !!cur.announcedAt };
   }
   // สรุปความเป็นธรรม: เดือนนี้ และสะสมตั้งแต่ต้นเทอมถึงสิ้นเดือนนี้ (ไม่มีเทอม = เฉพาะเดือน) นับจากตารางจริง (เวรเดี่ยวนับ 1 คืน)
   // ถ้าเดือนนั้นมีหลายเทอม ยอดสะสมใช้เทอมของคืนเวรสุดท้ายของเดือน (เทอมล่าสุด) ส่วนคอลัมน์ "เดือนนี้" นับทุกคืนในเดือน
@@ -1236,7 +1256,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   return { VERSION, SCHEMA, isSupportedVersion, migrate, THAI_DOW, THAI_MONTH, SHORT_MONTH, GENDER_LABEL, GENDER_SHORT,
     parse, fmt, addDays, diffDays, dow, range, isIso, monthOf, monthRange, addMonth,
-    defaultState, activeStaff, normalizeStaffColor, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, noDutyRange, noDutyAt, excludedReason, eligible,
+    defaultState, activeStaff, normalizeStaffColor, payConfig, confirmable, lineMessage, termOf, termOfMonth, holidayName, isHolidayNight, onTravel, onErrand, restNights, plannedAt, announceMonth, fairness, FIXED_HOLIDAYS, isSingle, nightGender, scheduleDiff, renameStaff, staffUsage, formalName, bahtText, genderOf, pairGender, dayGroup, dayMembers, isDutyNight, noDutyRange, noDutyAt, excludedReason, eligible,
     validate, ackKey, ackable, validateAck, dutyReport, REPORT_DEFAULT, monthStats, payroll, planGenders, generate, capacityWarnings, explainNight, swapTeachers,
     summarizeState, backupFileName, compareBackup, hashString, pushHistory,
     b64encodeUtf8, b64decodeUtf8, GhError, ghValidate, ghGet, ghPut };
@@ -1288,7 +1308,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li>คืนที่ผิดกติกาแต่<b>คุณอนุญาตแล้ว</b> → กด <b>รับทราบ</b> ในการ์ด "รายการที่ต้องดู" (รายข้อ หรือ "รับทราบทั้งหมด") ใส่เหตุผลหรือไม่ก็ได้ · ข้อที่รับทราบจะย้ายไป "รับทราบแล้ว" และไม่นับในตัวเลขเตือน · ถ้าแก้เวรจนการเตือนเปลี่ยน จะเตือนใหม่เอง · กดยกเลิกได้</li>
     <li><b>รายงานเวร</b> → กดปุ่ม <b>📝 รายงานเวร</b> (แถวเวร 7 คืน หรือในหน้าต่างแก้ไขคืน) เลือกเย็น/เช้า ใส่จำนวนนักเรียน แล้วกด <b>คัดลอก</b> หรือ <b>ส่งไป LINE</b> · ชื่อครูตามตารางจริง · แก้หัวข้อ/อิโมจิ/คำลงท้ายที่แท็บตั้งค่า</li>
     <li>กด <b>บันทึก</b></li>
-    <li>กด <b>ประกาศตาราง</b> (ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง</li>
+    <li>กด <b>📣 ประกาศตาราง</b> (ปุ่มอยู่หน้าตารางเวร ข้างปุ่มรายงานเวร และในแถบสถานะเดือน ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง ถ้าแก้ตารางเยอะหลังประกาศ กด <b>📣 ประกาศใหม่ทับ</b> ได้ ระบบเก็บสำเนาเดิมไว้ในประวัติ</li>
     <li>ปุ่ม <b>ส่ง LINE</b> → ตรวจรูปและข้อความ → <b>แชร์รูป + ข้อความ</b> → เลือกกลุ่ม LINE แล้วกดส่งเอง</li>
   </ol>
 
@@ -1509,7 +1529,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.20.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.21.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1753,9 +1773,16 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         (ns.length ? ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') : '<span class="pend">รอหัวหน้าหอ</span>') + '</span></button>';
     }).join('');
     const sub = view.focus ? be(days[0]) + ' – ' + be(days[6]) : 'เมื่อคืน · คืนนี้ · ล่วงหน้า 5 คืน';
-    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button><button class="btn sm primary" data-action="report">📝 รายงานเวร</button>' +
+    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button>' + annBtn() + '<button class="btn sm primary" data-action="report">📝 รายงานเวร</button>' +
       '<label class="wk-go">ไปที่วันที่<input type="date" data-role="wkgo" value="' + (view.focus || t) + '"></label></div>';
     return '<div class="noprint wk-wrap" id="wkStrip"><h2 class="sec">เวร 7 คืน <span class="muted" style="font-weight:400;font-size:.8rem">' + sub + ' · แตะการ์ดเพื่อแก้ไข</span></h2>' + ctl + '<div class="wk-track">' + cards + '</div></div>';
+  }
+
+  // ปุ่มประกาศ (ใช้หลายที่): ร่าง = "ประกาศ" / ประกาศแล้ว = "ประกาศใหม่ทับ" / ปิดเดือนแล้ว = ไม่แสดง
+  function annBtn(cls) {
+    const mi = monthInfo(view.ym);
+    if (mi.closedAt) return '';
+    return '<button class="btn sm ' + (cls || (mi.announcedAt ? '' : 'primary')) + '" data-action="announce">' + (mi.announcedAt ? '📣 ประกาศใหม่ทับ' : '📣 ประกาศตาราง') + '</button>';
   }
 
   function monthBar(title) {
@@ -1842,8 +1869,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const qa = (action, ic, label, cls) => '<button class="qa' + (cls ? ' ' + cls : '') + '" data-action="' + action + '"><span class="qi">' + icon(ic) + '</span><span>' + label + '</span></button>';
     const mi = monthInfo(view.ym), nChg = (mi.changes || []).length;
     const status = mi.closedAt ? '<div class="mstat noprint closed"><span>🔒 <b>ปิดเดือนแล้ว</b> ' + dt(mi.closedAt) + ' · แก้ตารางไม่ได้</span><button class="btn sm" data-action="tab" data-tab="summary">ดูที่แท็บสรุป</button></div>'
-      : mi.announcedAt ? '<div class="mstat noprint on"><span>📣 <b>ประกาศแล้ว</b> ' + dt(mi.announcedAt) + ' · เปลี่ยนหลังประกาศ ' + nChg + ' ครั้ง (ระบบบันทึกให้)</span><button class="btn sm" data-action="tab" data-tab="summary">ดูบันทึก</button></div>'
-      : '<div class="mstat noprint"><span>📝 <b>ร่าง</b> · ยังไม่ประกาศ</span><button class="btn sm primary" data-action="announce">ประกาศตาราง</button></div>';
+      : mi.announcedAt ? '<div class="mstat noprint on"><span>📣 <b>ประกาศแล้ว</b> ' + dt(mi.announcedAt) + ' · เปลี่ยนหลังประกาศ ' + nChg + ' ครั้ง (ระบบบันทึกให้)</span><span class="mstat-btns">' + annBtn() + '<button class="btn sm" data-action="tab" data-tab="summary">ดูบันทึก</button></span></div>'
+      : '<div class="mstat noprint"><span>📝 <b>ร่าง</b> · ยังไม่ประกาศ</span>' + annBtn() + '</div>';
     return '<div class="quick noprint">' + qa('generate', 'sparkle', 'สร้างตาราง', 'qa-main') + qa('swap-open', 'swap', 'สลับครู') + qa('share', 'send', 'ส่ง LINE') + qa('more', 'more', 'เพิ่มเติม') + '</div>' + status +
       '<p class="muted noprint hint-line">แตะที่วันในตาราง = เปิดหน้าต่างแก้ไขหรือล็อกคืนนั้นทันที · ตัวสร้างอัตโนมัติจะไม่แตะคืนที่ล็อก และไม่ผ่อนเงื่อนไขเอง คืนที่จัดไม่ได้จะเป็น "รอหัวหน้าหอ"</p>' + note +
       featHtml(total, errN, pendN, risk.length) + weekHtml() + riskHtml +
@@ -2015,8 +2042,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<p class="muted">ขั้นตอน: <b>ประกาศตาราง</b> (เก็บสำเนาที่ส่งให้ครู) → ระหว่างเดือนสลับ/แก้ได้ตามจริง ระบบ<b>บันทึกการเปลี่ยนให้อัตโนมัติ</b> → จ่ายเงินแล้ว <b>ปิดเดือน</b> (ล็อกตาราง ใบรับเงินตรงกับที่จ่ายจริง)</p>' +
       (list.length ? '<div class="tablewrap"><table><thead><tr><th>คืน</th><th>เดิม</th><th>เปลี่ยนเป็น</th><th>เหตุผล</th><th>บันทึกเมื่อ</th></tr></thead><tbody>' + changeRows(list) + '</tbody></table></div>'
         : mi.announcedAt ? '<p class="muted">ยังไม่มีการเปลี่ยนเวรหลังประกาศ</p>' : '') +
+      ((mi.history || []).length ? '<p class="muted">ประกาศใหม่ทับแล้ว ' + mi.history.length + ' ครั้ง · ประกาศครั้งก่อน: ' + mi.history.map((h) => dt(h.announcedAt) + ' (เปลี่ยนหลังประกาศ ' + (h.changes || []).length + ' ครั้ง)').join(' · ') + '</p>' : '') +
       '<div class="row" style="margin-top:10px">' + (mi.closedAt ? '<button class="btn" data-action="reopen-month">เปิดเดือนอีกครั้ง</button>'
-        : (mi.announcedAt ? '' : '<button class="btn" data-action="announce">ประกาศตาราง</button>') + '<button class="btn primary" data-action="close-month">ปิดเดือน (จ่ายเงินแล้ว)</button>') + '</div></div>';
+        : annBtn('') + '<button class="btn primary" data-action="close-month">ปิดเดือน (จ่ายเงินแล้ว)</button>') + '</div></div>';
   }
 
   // ใบลงชื่อรับค่าตอบแทน: หัวหน้าหอรับเงินจากการเงินแล้วโอนให้ครูทีละคน ใบนี้เป็นหลักฐานคุ้มครองผู้จ่าย
@@ -2739,13 +2767,15 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         if (confirm('ล้างทุกคืนที่ไม่ได้ล็อกในเดือนนี้หรือไม่? (คืนที่ล็อกและเวรเดี่ยวไม่ถูกล้าง)')) { const { start, end } = monthRange(); pendingReason = 'ล้างคืนที่ไม่ล็อก'; S.range(start, end).forEach((d) => { if (!S.noDutyAt(state, d) && !state.locked[d] && !state.single[d] && !state.confirmed[d]) delete state.schedule[d]; }); commit(); }
         break;
       case 'announce': {
-        const { start, end } = monthRange(), errs = S.validateAck(state, start, end).open.filter((i) => i.level === 'error').length;
+        if (isClosed(view.ym)) { toast('เดือน' + ymLabel(view.ym) + ' ปิดแล้ว (เปิดเดือนอีกครั้งที่แท็บสรุปก่อน)'); break; }
+        const { start, end } = monthRange(), errs = S.validateAck(state, start, end).open.filter((i) => i.level === 'error').length, again = !!monthInfo(view.ym).announcedAt;
         const empty = S.range(start, end).filter((d) => S.isDutyNight(state, d) && !(state.schedule[d] || []).length).length;
-        if (!confirm('ประกาศตาราง' + ymLabel(view.ym) + '?\nระบบจะเก็บสำเนาตารางตอนนี้ และบันทึกทุกการเปลี่ยนเวรหลังจากนี้' + (errs ? '\n⚠ ยังมีรายการผิดเงื่อนไข ' + errs + ' รายการ' : '') + (empty ? '\n⚠ ยังไม่มีครู ' + empty + ' คืน' : ''))) break;
-        const ann = {}; S.range(start, end).forEach((d) => { if (!S.noDutyAt(state, d) && (state.schedule[d] || []).length) ann[d] = state.schedule[d].slice(); });
-        state.months[view.ym] = Object.assign({}, monthInfo(view.ym), { announcedAt: new Date().toISOString(), announced: ann });
-        state.months[view.ym].changes = state.months[view.ym].changes || [];
-        commit(); toast('ประกาศแล้ว อย่าลืมกด "บันทึก" แล้วส่งตารางให้ครู'); if ($('#dlg form[data-form=share]')) openShare(); break;
+        const head = again ? 'ประกาศใหม่ทับ ' + ymLabel(view.ym) + '?\nสำเนาที่ประกาศไว้เดิมและบันทึกการเปลี่ยนรอบเดิมจะเก็บไว้ในประวัติ (ไม่หาย) แล้วเริ่มบันทึกการเปลี่ยนนับจากตารางตอนนี้' : 'ประกาศตาราง' + ymLabel(view.ym) + '?\nระบบจะเก็บสำเนาตารางตอนนี้ และบันทึกทุกการเปลี่ยนเวรหลังจากนี้';
+        if (!confirm(head + (errs ? '\n⚠ ยังมีรายการผิดเงื่อนไข ' + errs + ' รายการ' : '') + (empty ? '\n⚠ ยังไม่มีครู ' + empty + ' คืน' : ''))) break;
+        const r = S.announceMonth(state, view.ym, new Date().toISOString());
+        if (!r.ok) { toast('ประกาศไม่ได้ เดือนนี้ปิดแล้ว'); break; }
+        state.months[view.ym] = r.month;
+        commit(); toast(r.replaced ? 'ประกาศใหม่ทับแล้ว อย่าลืมกด "บันทึก" แล้วส่งตารางให้ครูอีกครั้ง' : 'ประกาศแล้ว อย่าลืมกด "บันทึก" แล้วส่งตารางให้ครู'); if ($('#dlg form[data-form=share]')) openShare(); break;
       }
       case 'close-month': openClose(); break;
       case 'close-do': {
