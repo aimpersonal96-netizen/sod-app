@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.21.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.23.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -519,7 +519,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.21.0';
+  const VERSION = '1.23.0';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -648,6 +648,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       const color = normalizeStaffColor(s.color);
       if (color) s.color = color;
       else delete s.color;
+      if (!isIso(s.startFrom)) delete s.startFrom;
       return s;
     });
     o.payer = Object.assign({ prefix: '', fullName: '' }, o.payer);
@@ -708,6 +709,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 
   // เหตุผลที่ครูคนหนึ่งจัดเวรคืนนี้ไม่ได้ (B4 และวันไม่ว่าง) ใช้ null ถ้าจัดได้
   function excludedReason(state, name, d, withUnavailable) {
+    const st0 = (state.staff.find((x) => x.name === name) || {}).startFrom;
+    if (st0 && isIso(st0) && d < st0) return 'ยังไม่เริ่มเวร (เริ่ม ' + st0 + ')';
     const grp = state.dayGroups.of[name];
     if (grp === dayGroup(state, d)) return 'เวรกลางวันกลุ่ม ' + grp + ' วันนี้';
     if (grp === dayGroup(state, addDays(d, 1))) return 'เวรกลางวันกลุ่ม ' + grp + ' เช้าวันถัดไป';
@@ -752,6 +755,26 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         if ((sched[addDays(d, -1)] || []).includes(n)) add('N', 'warn', d, [n], 'ครู' + n + ' ขึ้นเวรติดกัน (เมื่อคืนและคืนนี้)');
       });
     });
+    // D: เวรรวมต่างกัน (กติกาเหล็ก) ตรวจเมื่อช่วงที่ตรวจคลุมทั้งเดือน: ครูชุดเดียวกันในเดือนต่างกันไม่เกิน 1 คืน
+    // และยอดสะสมทั้งเทอม (ถ้าตั้งเทอม) ต่างกันไม่เกิน 2 คืน นับตามตารางที่ประกาศ ไม่นับเวรวันหยุด ครูที่เข้ากลางเดือนไม่นับยอดรายเดือน
+    const ymD = monthOf(from), mrD = monthRange(ymD);
+    const nightsD = range(mrD.start, mrD.end).filter((d) => isDutyNight(state, d));
+    if (nightsD.length && from <= nightsD[0] && to >= nightsD[nightsD.length - 1] && monthOf(to) === ymD) {
+      const f = fairness(state, ymD), when = nightsD[0];
+      ['M', 'F'].forEach((g) => {
+        const rows = f.rows.filter((r) => r.gender === g && r.active && !(r.start && r.start > mrD.start));
+        const fmt = (a, k) => a.map((r) => 'ครู' + r.name + ' ' + (k === 'cum' ? r.cum + r.credit : r.month)).join(' · ');
+        if (rows.length > 1) {
+          const mx = Math.max(...rows.map((r) => r.month)), mn = Math.min(...rows.map((r) => r.month));
+          if (mx - mn > 1) issues.push({ rule: 'D', level: 'error', date: when, names: rows.filter((r) => r.month === mx || r.month === mn).map((r) => r.name), msg: 'ชุด' + GENDER_LABEL[g] + ' เวรรวมในเดือนต่างกัน ' + (mx - mn) + ' คืน (เกิน 1) · มากสุด ' + fmt(rows.filter((r) => r.month === mx), 'm') + ' · น้อยสุด ' + fmt(rows.filter((r) => r.month === mn), 'm') });
+        }
+        const all = f.rows.filter((r) => r.gender === g && r.active);
+        if (f.term && all.length > 1) {
+          const cv = (r) => r.cum + r.credit, mx = Math.max(...all.map(cv)), mn = Math.min(...all.map(cv));
+          if (mx - mn > 2) issues.push({ rule: 'D', level: 'error', date: when, names: all.filter((r) => cv(r) === mx || cv(r) === mn).map((r) => r.name), msg: 'ชุด' + GENDER_LABEL[g] + ' ยอดสะสมทั้งเทอมต่างกัน ' + (mx - mn) + ' คืน (เกิน 2) · มากสุด ' + fmt(all.filter((r) => cv(r) === mx), 'cum') + ' · น้อยสุด ' + fmt(all.filter((r) => cv(r) === mn), 'cum') });
+        }
+      });
+    }
     return issues;
   }
 
@@ -882,11 +905,11 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const all = range(start, end).filter((d) => isDutyNight(state, d)), segs = [];
     all.forEach((d) => { const t = termOf(state, d), last = segs[segs.length - 1]; if (last && last.term === t) last.nights.push(d); else segs.push({ term: t, nights: [d] }); });
     if (segs.length <= 1) return generateNights(state, all, segs.length ? segs[0].term : null, opts);
-    let st = state; const out = { schedule: state.schedule, pending: [], gender: {}, balanced: true };
+    let st = state; const out = { schedule: state.schedule, pending: [], gender: {}, balanced: true, skipped: [], cumRelaxed: false };
     segs.forEach((sg) => {
       const r = generateNights(st, sg.nights, sg.term, opts);
       st = Object.assign({}, st, { schedule: r.schedule });
-      out.schedule = r.schedule; out.pending = out.pending.concat(r.pending); Object.assign(out.gender, r.gender); out.balanced = out.balanced && r.balanced;
+      out.schedule = r.schedule; out.pending = out.pending.concat(r.pending); Object.assign(out.gender, r.gender); out.balanced = out.balanced && r.balanced; out.skipped = out.skipped.concat(r.skipped); out.cumRelaxed = out.cumRelaxed || r.cumRelaxed;
     });
     return out;
   }
@@ -923,74 +946,119 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const tally = (d, list) => (list || []).forEach((n) => { if (n in cnt) { cnt[n]++; if (isHolidayNight(state, d)) hol[n]++; } });
     prior.forEach((d) => tally(d, plannedAt(state, d)));
     nights.forEach((d) => { if (sched[d] && sched[d].length && !free.includes(d)) tally(d, sched[d]); });
-    const act = activeStaff(state), size = { M: act.filter((s) => s.gender === 'M').length, F: act.filter((s) => s.gender === 'F').length };
-    const slots = { M: 0, F: 0 }, holSlots = { M: 0, F: 0 };
-    nights.forEach((d) => { if (!pending.includes(d) && (free.includes(d) || (sched[d] || []).length)) { slots[gender[d]] += 2; if (isHolidayNight(state, d)) holSlots[gender[d]] += 2; } });
-    // ยอดรวมทั้งเทอมของแต่ละชุด (เฉพาะครูที่ยังอยู่เวร) ใช้หาค่าเฉลี่ยต่อคน
-    const total = { M: slots.M, F: slots.F }, holTotal = { M: holSlots.M, F: holSlots.F };
-    act.forEach((s) => { total[s.gender] += cnt[s.name] - nights.filter((d) => !free.includes(d) && (sched[d] || []).includes(s.name)).length;
-      holTotal[s.gender] += hol[s.name] - nights.filter((d) => !free.includes(d) && isHolidayNight(state, d) && (sched[d] || []).includes(s.name)).length; });
-    const remain = work.map((d, i) => ({ M: work.slice(i).filter((x) => gender[x] === 'M').length, F: work.slice(i).filter((x) => gender[x] === 'F').length }));
-    remain.push({ M: 0, F: 0 });
-    const remainHol = work.map((d, i) => ({ M: work.slice(i).filter((x) => gender[x] === 'M' && isHolidayNight(state, x)).length, F: work.slice(i).filter((x) => gender[x] === 'F' && isHolidayNight(state, x)).length }));
-    remainHol.push({ M: 0, F: 0 });
+    const credBase = term ? term.from : nights[0];
+    const credApplied = {};
+    state.staff.forEach((st) => { if (st.active === false || !st.startFrom) return; const cr = startCredit(state, st, credBase, nights.length ? addDays(nights[0], -1) : credBase); credApplied[st.name] = cr.cnt; cnt[st.name] += cr.cnt; hol[st.name] += cr.hol; }); // ครูเริ่มเวรกลางเทอม ไม่ชดเชยย้อนหลัง
+    const act = activeStaff(state);
+    const baseCnt = Object.assign({}, cnt);                       // ยอดสะสมก่อนจัด: เทอมก่อนหน้า + คืนล็อก + เครดิตครูเริ่มเวร
+    const mcBase = {}; names.forEach((n) => { mcBase[n] = 0; });   // ยอดในช่วงที่จัดนี้จากคืนล็อก/เวรเดี่ยว/ยืนยัน
+    const kept = nights.filter((d) => sched[d] && sched[d].length && !free.includes(d));
+    kept.forEach((d) => sched[d].forEach((n) => { if (n in mcBase) mcBase[n]++; }));
+    // ชุดที่มีครูเข้ากลางช่วง (startFrom หลังคืนแรก) เทียบยอดรายเดือนตรงๆ ไม่ได้ ชุดนั้นใช้เฉพาะยอดสะสม
+    const monthlyOn = { M: true, F: true };
+    act.forEach((st) => { if (st.startFrom && isIso(st.startFrom) && nights.length && st.startFrom > nights[0]) monthlyOn[st.gender] = false; });
 
-    const lastGap = (cur, n, d) => { for (let k = 1; k <= 12; k++) if ((cur[addDays(d, -k)] || []).includes(n)) return k; return 13; };
-    const key = (cur, a, b, d) => {
-      const neighbor = [-1, 1].some((k) => (cur[addDays(d, k)] || []).some((x) => x === a || x === b)) ? 1000 : 0;
-      const holiday = isHolidayNight(state, d) ? (hol[a] + hol[b]) * 100 : 0; // คืนวันหยุด: ให้คนที่มีเวรวันหยุดน้อยก่อน
-      return holiday + (cnt[a] + cnt[b]) * 10 + neighbor - Math.min(lastGap(cur, a, d), lastGap(cur, b, d));
+    // เพดาน/พื้นของยอดต่อคน: ค่าเฉลี่ยของคนที่ไม่ได้ติดข้อจำกัด คนที่ไม่ว่างจนถึงพื้นไม่ได้ (avail < พื้น) ใช้ได้เท่าที่ว่าง แล้วคิดเฉลี่ยใหม่ให้คนอื่น
+    const bounds = (slots, list) => {
+      const fixed = {}; let rest = list.slice(), left = slots;
+      for (;;) {
+        if (!rest.length) return { cap: 0, floor: 0, fixed };
+        const avg = left / rest.length, fl = Math.floor(avg), low = rest.filter((x) => x.avail < fl);
+        if (!low.length) return { cap: Math.ceil(avg), floor: fl, fixed };
+        low.forEach((x) => { fixed[x.n] = true; left -= x.avail; });
+        rest = rest.filter((x) => !fixed[x.n]);
+      }
     };
+    const lastGap = (cur, n, d) => { for (let k = 1; k <= 12; k++) if ((cur[addDays(d, -k)] || []).includes(n)) return k; return 13; };
 
-    function solve(tol, tolH, budget) {
-      const cur = Object.assign({}, sched);
-      const cap = {}, floor = {}, holCap = {};
-      ['M', 'F'].forEach((g) => { cap[g] = Math.ceil(total[g] / size[g]) + tol; floor[g] = Math.max(0, Math.floor(total[g] / size[g]) - tol); holCap[g] = Math.ceil(holTotal[g] / size[g]) + tolH; });
+    // กติกาเหล็ก: เวรรวมของครูชุดเดียวกันในเดือน (ช่วงที่จัด) ต่างกันไม่เกิน 1 และยอดสะสมทั้งเทอมต่างกันไม่เกิน 2
+    // (tolC 0 = สะสมต่างกันไม่เกิน 1, tolC 1 = ไม่เกิน 2) ไม่ผ่อนเกินนี้เอง ถ้าจัดไม่ได้จะเว้นคืนไว้ให้หัวหน้าหอ
+    // ความสมดุลเวรวันหยุดไม่นำมาเป็นเงื่อนไข (ครูบางคนสมัครใจอยู่แทน)
+    function attempt(workList, tolC, budget) {
+      const c = Object.assign({}, baseCnt), m = Object.assign({}, mcBase), cur = Object.assign({}, sched);
+      const slots = { M: 0, F: 0 };
+      kept.concat(workList).forEach((d) => { slots[gender[d]] += 2; });
+      const reach = {}; act.forEach((st) => { reach[st.name] = 0; });                  // จำนวนคืนที่ครูคนนี้จัดได้ในชุดนี้
+      workList.forEach((d) => pool[d].forEach((n) => { if (n in reach) reach[n]++; }));
+      const capC = {}, floorC = {}, shortC = {}, capM = { M: Infinity, F: Infinity }, floorM = { M: 0, F: 0 }, shortM = {};
+      ['M', 'F'].forEach((g) => {
+        const grp = act.filter((st) => st.gender === g);
+        if (!grp.length) { capC[g] = Infinity; floorC[g] = 0; return; }
+        const totalC = grp.reduce((a, st) => a + baseCnt[st.name] - mcBase[st.name], 0) + slots[g];
+        const bc = bounds(totalC, grp.map((st) => ({ n: st.name, avail: baseCnt[st.name] + reach[st.name] })));
+        capC[g] = bc.cap + tolC; floorC[g] = tolC === Infinity ? 0 : bc.floor; Object.assign(shortC, bc.fixed);
+        if (monthlyOn[g]) {
+          const bm = bounds(slots[g], grp.map((st) => ({ n: st.name, avail: mcBase[st.name] + reach[st.name] })));
+          capM[g] = bm.cap; floorM[g] = bm.floor; Object.assign(shortM, bm.fixed);
+        }
+      });
+      const remain = workList.map((d, i) => ({ M: workList.slice(i).filter((x) => gender[x] === 'M').length, F: workList.slice(i).filter((x) => gender[x] === 'F').length }));
+      remain.push({ M: 0, F: 0 });
+      const key = (a, b, d) => {
+        const neighbor = [-1, 1].some((k) => (cur[addDays(d, k)] || []).some((x) => x === a || x === b)) ? 1000 : 0;
+        return neighbor + (m[a] + m[b]) * 50 + (c[a] + c[b]) * 10 - Math.min(lastGap(cur, a, d), lastGap(cur, b, d));
+      };
+      const p2 = {};
+      workList.forEach((d) => { p2[d] = pairsOf[d]; });
       let nodes = 0, aborted = false;
-      const base = Object.assign({}, cnt), baseHol = Object.assign({}, hol);
       function rec(i) {
         if (aborted) return false;
-        for (const s of act) if (floor[s.gender] - cnt[s.name] > remain[i][s.gender]) return false;
-        // ตัดทางที่เป็นไปไม่ได้: ที่ว่างรวมของครูแต่ละชุด ต้องพอสำหรับคืนที่เหลือ (ทั้งเวรรวมและเวรวันหยุด)
-        for (const g of ['M', 'F']) {
-          let room = 0, roomH = 0;
-          for (const s of act) if (s.gender === g) { room += Math.max(0, cap[g] - cnt[s.name]); roomH += Math.max(0, holCap[g] - hol[s.name]); }
-          if (room < 2 * remain[i][g] || roomH < 2 * remainHol[i][g]) return false;
+        for (const st of act) {
+          const g = st.gender;
+          if (!shortC[st.name] && floorC[g] - c[st.name] > remain[i][g]) return false;
+          if (monthlyOn[g] && !shortM[st.name] && floorM[g] - m[st.name] > remain[i][g]) return false;
         }
-        if (i === work.length) return true;
+        for (const g of ['M', 'F']) {
+          let roomC = 0, roomM = 0;
+          for (const st of act) if (st.gender === g) { roomC += Math.max(0, capC[g] - c[st.name]); roomM += Math.max(0, capM[g] - m[st.name]); }
+          if (roomC < 2 * remain[i][g] || roomM < 2 * remain[i][g]) return false;
+        }
+        if (i === workList.length) return true;
         if (++nodes > budget) { aborted = true; return false; }
-        const d = work[i], g = gender[d], h = isHolidayNight(state, d) ? 1 : 0;
-        const order = pairsOf[d].filter(([a, b]) => cnt[a] < cap[g] && cnt[b] < cap[g] && (!h || (hol[a] < holCap[g] && hol[b] < holCap[g])))
-          .map((p) => ({ p, k: key(cur, p[0], p[1], d) })).sort((x, y) => x.k - y.k);
+        const d = workList[i], g = gender[d];
+        const order = p2[d].filter(([a, b]) => c[a] < capC[g] && c[b] < capC[g] && m[a] < capM[g] && m[b] < capM[g])
+          .map((p) => ({ p, k: key(p[0], p[1], d) })).sort((x, y) => x.k - y.k);
         for (const { p } of order) {
-          cur[d] = p; cnt[p[0]]++; cnt[p[1]]++; hol[p[0]] += h; hol[p[1]] += h;
+          cur[d] = p; c[p[0]]++; c[p[1]]++; m[p[0]]++; m[p[1]]++;
           if (rec(i + 1)) return true;
-          cnt[p[0]]--; cnt[p[1]]--; hol[p[0]] -= h; hol[p[1]] -= h; delete cur[d];
+          c[p[0]]--; c[p[1]]--; m[p[0]]--; m[p[1]]--; delete cur[d];
         }
         return false;
       }
-      const ok = rec(0);
-      if (!ok) names.forEach((n) => { cnt[n] = base[n]; hol[n] = baseHol[n]; });
-      return ok ? cur : null;
+      return rec(0) ? cur : null;
     }
+    // ยอดรายเดือนเป็นหลัก: ลองสะสมต่างกันไม่เกิน 1 แล้วไม่เกิน 2 ถ้าสองข้อรวมกันเป็นไปไม่ได้ (เช่น ครูใหม่ยังไม่ตั้งวันเริ่มเวร ยอดสะสมตามหลังมาก)
+    // ค่อยยอมให้ยอดสะสมเกินเฉพาะข้อนั้น โดยบอกผ่าน cumRelaxed (ตัวตรวจขึ้นเตือนสีแดง) ส่วนยอดรายเดือนไม่ผ่อน
+    let runRelaxed = false;
+    const tryAll = (workList, small) => { for (const [tolC, budget] of (small ? [[0, 3000], [1, 6000], [Infinity, 10000]] : [[0, 8000], [1, 20000], [Infinity, 30000]])) { const r = attempt(workList, tolC, budget); if (r) { runRelaxed = tolC === Infinity; return r; } } return null; };
 
-    let result = null, tolUsed = null;
+    const runAll = () => {
+    let result = sched, skipped = [];
+    runRelaxed = false;
     if (work.length) {
-      // ผ่อนความสมดุลเวรวันหยุดก่อน แล้วค่อยผ่อนจำนวนเวรรวม (จำนวนเวรรวมสำคัญกว่า ตามที่หัวหน้าหอกำหนด)
-      // [ผ่อนเวรรวม, ผ่อนเวรวันหยุด, งบการค้นหา] รอบที่เข้มที่สุดมักหาไม่ได้ จึงให้งบน้อย เพื่อไม่ให้ช้า
-      const steps = [[0, 0, 8000], [0, 1, 60000], [1, 1, 60000], [1, 2, 60000], [2, 2, 60000], [3, 3, 60000], [3, 99, 60000]];
-      for (const [tol, tolH, budget] of steps) { result = solve(tol, tolH, budget); tolUsed = tol; if (result) break; }
+      result = tryAll(work);
       if (!result) {
-        // สำรอง: เลือกคู่ที่เหมาะที่สุดทีละคืน ไม่บังคับความสมดุล
-        tolUsed = null; result = Object.assign({}, sched);
-        work.forEach((d) => {
-          const h = isHolidayNight(state, d) ? 1 : 0;
-          const best = pairsOf[d].map((p) => ({ p, k: key(result, p[0], p[1], d) })).sort((x, y) => x.k - y.k)[0];
-          result[d] = best.p; cnt[best.p[0]]++; cnt[best.p[1]]++; hol[best.p[0]] += h; hol[best.p[1]] += h;
-        });
+        // ไม่ผ่อนกติกาเอง: หาจำนวนคืนต้นช่วงที่จัดได้ถูกกฎมากที่สุด คืนที่เหลือเว้นไว้เป็น "รอหัวหน้าหอ"
+        let lo = 0, hi = work.length - 1, bestK = 0, best = null;
+        while (lo <= hi) {
+          const mid = (lo + hi) >> 1, r = mid ? tryAll(work.slice(0, mid), true) : Object.assign({}, sched);
+          if (r) { best = r; bestK = mid; lo = mid + 1; } else hi = mid - 1;
+        }
+        result = best || Object.assign({}, sched); skipped = work.slice(bestK);
       }
-    } else result = sched;
-    return { schedule: result, pending, gender, balanced: tolUsed === 0 || tolUsed === 1 };
+    }
+    return { result, skipped, relaxed: runRelaxed };
+    };
+    let out = runAll();
+    // ครูที่เริ่มเวรกลางช่วงที่จัด: เครดิตต้องรวมส่วนของคืนก่อนวันเริ่มในช่วงนี้ด้วย จึงคำนวณใหม่จากผลรอบแรกแล้วจัดอีกรอบ
+    const mid = act.filter((st) => st.startFrom && isIso(st.startFrom) && nights.length && st.startFrom > nights[0] && st.startFrom <= nights[nights.length - 1]);
+    if (mid.length && work.length) {
+      const inWin = new Set(nights), planFn = (d) => (inWin.has(d) ? (out.result[d] || []) : plannedAt(state, d));
+      mid.forEach((st) => { const cr = startCredit(state, st, credBase, st.startFrom, planFn); baseCnt[st.name] += cr.cnt - (credApplied[st.name] || 0); });
+      out = runAll();
+    }
+    const result = out.result, skipped = out.skipped, cumRelaxed = out.relaxed;
+    return { schedule: result, pending: pending.concat(skipped), gender, balanced: !skipped.length && !cumRelaxed, skipped, cumRelaxed };
   }
 
   // ---------- คำเตือนช่วงเสี่ยง (ใช้ตอนกรอกวันไม่ว่าง) ----------
@@ -1054,6 +1122,22 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     });
     return { ok: true, state: st };
   }
+  // ครูที่เริ่มเวรกลางเทอม (startFrom) ไม่ต้องชดเชยย้อนหลัง: นับเสมือนมียอดเท่าค่าเฉลี่ยของครูชุดเดียวกันที่อยู่ก่อนแล้ว
+  // ในช่วง baseFrom ถึงก่อนวันเริ่ม (ถูกตัดที่ lastDay) คืนค่า {cnt, hol} ใช้ตอนเกลี่ยเวรและตอนวัดความต่างสูงสุด
+  function startCredit(state, st, baseFrom, lastDay, planFn) {
+    const S0 = st.startFrom;
+    if (!S0 || !isIso(S0) || S0 <= baseFrom) return { cnt: 0, hol: 0 };
+    const end = S0 <= lastDay ? addDays(S0, -1) : lastDay;
+    if (end < baseFrom) return { cnt: 0, hol: 0 };
+    const peers = activeStaff(state).filter((p) => p.gender === st.gender && p.name !== st.name && !(isIso(p.startFrom) && p.startFrom > baseFrom)).map((p) => p.name);
+    if (!peers.length) return { cnt: 0, hol: 0 };
+    let c = 0, h = 0;
+    range(baseFrom, end).filter((d) => isDutyNight(state, d)).forEach((d) => {
+      const on = ((planFn || ((x) => plannedAt(state, x)))(d) || []).filter((n) => peers.includes(n)).length;
+      c += on; if (isHolidayNight(state, d)) h += on;
+    });
+    return { cnt: Math.round(c / peers.length), hol: Math.round(h / peers.length) };
+  }
   // ประกาศตารางเดือน ym: เก็บสำเนาตารางทุกคืนที่มีครูตอนนี้ และเริ่มบันทึกการเปลี่ยนหลังประกาศใหม่
   // ถ้าเดือนนั้นประกาศไว้แล้ว = ประกาศใหม่ทับ: สำเนาเดิมและบันทึกการเปลี่ยนของรอบเดิมถูกเก็บใน history (ไม่หาย)
   // คืนค่าข้อมูลสถานะเดือนใหม่ (ไม่แก้ state เดิม); เดือนที่ปิดแล้วต้องเปิดเดือนก่อน
@@ -1085,8 +1169,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       const h = isHolidayNight(state, d), inMonth = d >= start, inCum = d >= from && d <= to;
       plannedAt(state, d).forEach((n) => { const r = rows[n]; if (!r) return; if (inCum) { r.cum++; if (h) r.cumHol++; } if (inMonth) { r.month++; if (h) r.monthHol++; if (onTravel(state, n, d)) r.travel++; } });
     });
+    state.staff.forEach((st) => { const r = rows[st.name]; r.start = st.startFrom || ''; const cr = startCredit(state, st, from, end); r.credit = cr.cnt; r.creditHol = cr.hol; });
     const list = state.staff.map((s) => rows[s.name]).filter((r) => r.active || r.cum);
-    const spread = (g, k) => { const v = list.filter((r) => r.gender === g && r.active).map((r) => r[k]); return v.length ? Math.max(...v) - Math.min(...v) : 0; };
+    const spread = (g, k) => { const v = list.filter((r) => r.gender === g && r.active).map((r) => r[k] + (k === 'cum' ? r.credit : r.creditHol)); return v.length ? Math.max(...v) - Math.min(...v) : 0; };
     return { ym, term: term ? term.name || (term.from + ' – ' + term.to) : null, from, to, rows: list,
       spread: { M: { cum: spread('M', 'cum'), cumHol: spread('M', 'cumHol') }, F: { cum: spread('F', 'cum'), cumHol: spread('F', 'cumHol') } } };
   }
@@ -1285,6 +1370,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li>เปิดลิงก์แอปใน <b><span class="tech-pill">Safari</span></b> บน <span class="tech-pill">iPhone</span> แล้วกด <b>แชร์ → เพิ่มไปยังหน้าจอโฮม</b> จะได้ไอคอนแอป</li>
     <li><b>นำข้อมูลเดิมเข้า</b> (ถ้ามี): แท็บ <b>ตั้งค่า</b> → นำเข้าไฟล์สำรอง (<span class="tech-pill">.json</span>) หรือ ซิงก์ <span class="tech-pill">GitHub</span> → ดึงข้อมูล</li>
     <li>แท็บ <b>ครู</b>: เพิ่ม/แก้ครู (ชื่อเล่น คำนำหน้า ชื่อ-สกุลจริง ชุดชาย/หญิง กลุ่มเวรกลางวัน) · ครูย้ายออก ให้เอาเครื่องหมาย "ยังอยู่เวร" ออก (ประวัติเดิมยังอยู่)</li>
+    <li><b>กฎเหล็กเวรรวม</b>: ตัวสร้างจัดให้ครูชุดเดียวกันมีเวรรวมในเดือนต่างกันไม่เกิน 1 คืน และสะสมทั้งเทอมไม่เกิน 1–2 คืน (ไม่นับเวรวันหยุด) ไม่ผ่อนกติกาเอง ถ้าจัดไม่ได้จะเว้นคืนไว้เป็น "รอหัวหน้าหอ" ถ้าตารางที่แก้มือทำให้เกิน จะขึ้นเตือนสีแดงข้อ D กด "รับทราบ" ได้ถ้าตั้งใจ (เช่น ครูอยู่เวรแทนกัน)</li>
+    <li><b>ครูใหม่/เข้ากลางเทอม</b>: ที่แท็บ <b>ครู → แก้ไข</b> ใส่ <b>เริ่มเวรตั้งแต่วันที่</b> ก่อนวันนั้นไม่จัดเวรให้ และไม่ต้องชดเชยย้อนหลัง (ระบบนับยอดสะสมเสมือนเท่าค่าเฉลี่ยของครูชุดเดียวกัน)</li>
     <li><b>กำหนดสีประจำตัว</b> ที่แท็บ <b>ครู → แก้ไข</b> แตะช่องสีเพื่อเลือกเอง หรือกด <b>ใช้สีอัตโนมัติ</b> แล้วกด <b>บันทึก</b></li>
     <li>แท็บ <b>ตั้งค่า</b>:
       <ul>
@@ -1529,7 +1616,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.21.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.23.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1885,7 +1972,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     const f = S.fairness(state, view.ym);
     if (!f.rows.length) return '';
     const anyTravel = f.rows.some((r) => r.travel);
-    const rows = f.rows.map((r) => '<tr><td><span class="chip" style="display:inline-block;' + chipStyle(r.name) + '">ครู' + esc(r.name) + '</span> ' + gtag(r.gender) + '</td>' +
+    const rows = f.rows.map((r) => '<tr><td><span class="chip" style="display:inline-block;' + chipStyle(r.name) + '">ครู' + esc(r.name) + '</span> ' + gtag(r.gender) + (r.start && r.start > f.from ? ' <span class="muted" style="font-size:.72rem">เริ่ม ' + be(r.start) + (r.credit ? ' (นับเสมือน +' + r.credit + ')' : '') + '</span>' : '') + '</td>' +
       '<td class="num">' + r.month + '</td><td class="num">' + r.monthHol + '</td><td class="num"><b>' + r.cum + '</b></td><td class="num"><b>' + r.cumHol + '</b></td>' +
       (anyTravel ? '<td class="num">' + (r.travel || '–') + '</td>' : '') + '</tr>').join('');
     const sp = (g) => S.GENDER_LABEL[g] + ': เวรรวมต่างกัน ' + f.spread[g].cum + ' · เวรวันหยุดต่างกัน ' + f.spread[g].cumHol;
@@ -2109,7 +2196,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         '<label class="f">คำนำหน้า<select data-staff="prefix" data-i="' + i + '">' + prefixOptions(s.prefix) + '</select></label>' +
         '<label class="f wide">ชื่อ-สกุลจริง (ใช้ในใบรับเงิน)<input type="text" data-staff="fullName" data-i="' + i + '" value="' + esc(s.fullName || '') + '" placeholder="เช่น สมชาย ใจดี" autocomplete="off"></label>' +
         '<label class="f">ชุด<select data-staff="gender" data-i="' + i + '">' + opt('M', 'ชาย (ชช)', s.gender) + opt('F', 'หญิง (ญญ)', s.gender) + '</select></label>' +
-        '<label class="f">เวรกลางวันกลุ่ม<select data-daygroup="' + nm + '">' + groups(state.dayGroups.of[s.name]) + '</select></label></div>' +
+        '<label class="f">เวรกลางวันกลุ่ม<select data-daygroup="' + nm + '">' + groups(state.dayGroups.of[s.name]) + '</select></label>' +
+        '<label class="f wide">เริ่มเวรตั้งแต่วันที่ (ครูใหม่/เข้ากลางเทอม)<input type="date" data-staff="startFrom" data-i="' + i + '" value="' + esc(s.startFrom || '') + '"></label>' +
+        '<p class="muted wide" style="margin:0">ก่อนวันนี้ไม่จัดเวรให้ และไม่ต้องชดเชยย้อนหลัง ระบบนับยอดสะสมเสมือนเท่าค่าเฉลี่ยของครูชุดเดียวกัน ว่างไว้ = อยู่เวรมาตั้งแต่ต้นเทอม</p></div>' +
         '<div class="tc-color"><label class="f">สีประจำตัว<input type="color" data-staff="color" data-i="' + i + '" value="' + color(s.name) + '"></label>' +
         (S.normalizeStaffColor(s.color) ? '<button type="button" class="btn" data-action="t-color-reset" data-name="' + nm + '">ใช้สีอัตโนมัติ</button>' : '<span class="muted">สีอัตโนมัติ</span>') + '</div></div>';
     } else if (open === 'move') {
@@ -2759,7 +2848,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         view.seed++;
         const r = S.generate(state, view.ym, { seed: view.seed === 1 ? undefined : view.seed });
         state.schedule = r.schedule; commit();
-        toast(r.pending.length ? 'จัดไม่ได้ ' + r.pending.length + ' คืน (รอหัวหน้าหอ)' : view.seed === 1 ? 'สร้างตารางแล้ว กดอีกครั้งเพื่อลองแบบอื่น' : 'สร้างแบบใหม่แล้ว');
+        toast(r.skipped && r.skipped.length ? 'จัดได้ถูกกฎเหล็กเฉพาะบางคืน อีก ' + r.skipped.length + ' คืนเว้นไว้ (รอหัวหน้าหอ) เพราะจัดต่อแล้วเวรรวมจะต่างกันเกิน 1 คืน' : r.cumRelaxed ? 'จัดแล้ว แต่ยอดสะสมทั้งเทอมต่างกันเกิน 2 คืน (ครูใหม่ยังไม่ตั้ง "เริ่มเวรตั้งแต่วันที่"?) ดูรายการที่ต้องดู' : r.pending.length ? 'จัดไม่ได้ ' + r.pending.length + ' คืน (รอหัวหน้าหอ)' : view.seed === 1 ? 'สร้างตารางแล้ว กดอีกครั้งเพื่อลองแบบอื่น' : 'สร้างแบบใหม่แล้ว');
         break;
       }
       case 'clear':
