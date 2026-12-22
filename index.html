@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.23.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.23.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -161,6 +161,24 @@ h2.sec { font-size: 1rem; margin: 0 2px 10px; }
 .wk-track { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x proximity; padding: 2px 2px 14px; margin-bottom: 6px; scrollbar-width: thin; }
 .wkc { flex: 0 0 150px; scroll-snap-align: start; display: flex; flex-direction: column; padding: 0; overflow: hidden; border-radius: 20px; border: 1px solid var(--line-soft); background: var(--surface); box-shadow: var(--shadow); text-align: left; cursor: pointer; font: inherit; color: inherit; }
 .wk-wrap { scroll-margin-top: 84px; }
+.wk-actions { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 10px; max-width: 520px; }
+.wk-actions > button.btn {
+  flex: 1 1 132px;
+  min-height: 54px;
+  padding: 8px 10px;
+  border-radius: 14px;
+  font-size: 1rem;
+  font-weight: 700;
+}
+.wk-actions > button.btn[data-action=announce] {
+  background: #E8F5EE;
+  border-color: var(--accent);
+  color: var(--brand);
+}
+.wk-actions > button.btn[data-action=report] {
+  background: var(--brand);
+  border-color: var(--brand);
+}
 .wk-ctl { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 0 0 8px; }
 .wk-ctl .btn:disabled { opacity: .45; }
 .wk-go { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; font-size: .8rem; color: var(--muted); }
@@ -519,7 +537,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.23.0';
+  const VERSION = '1.23.1';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1393,9 +1411,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li>แท็บ <b>ตาราง</b> → ปุ่ม <b>สร้างตาราง</b> (กดซ้ำ = ลองแบบอื่น) · คืนที่ล็อก (ช่องโทนม่วงอ่อน) เวรเดี่ยว และคืนที่ยืนยันแล้ว <span class="ui-chip">✔</span> จะไม่ถูกเปลี่ยน</li>
     <li>คืนที่ขึ้น "รอหัวหน้าหอ" หรือสีแดง → แตะคืนนั้นเพื่อเลือกครูเอง · ใช้ <b>สลับครู</b> เพื่อแลกครูระหว่าง 2 คืน</li>
     <li>คืนที่ผิดกติกาแต่<b>คุณอนุญาตแล้ว</b> → กด <b>รับทราบ</b> ในการ์ด "รายการที่ต้องดู" (รายข้อ หรือ "รับทราบทั้งหมด") ใส่เหตุผลหรือไม่ก็ได้ · ข้อที่รับทราบจะย้ายไป "รับทราบแล้ว" และไม่นับในตัวเลขเตือน · ถ้าแก้เวรจนการเตือนเปลี่ยน จะเตือนใหม่เอง · กดยกเลิกได้</li>
-    <li><b>รายงานเวร</b> → กดปุ่ม <b>📝 รายงานเวร</b> (แถวเวร 7 คืน หรือในหน้าต่างแก้ไขคืน) เลือกเย็น/เช้า ใส่จำนวนนักเรียน แล้วกด <b>คัดลอก</b> หรือ <b>ส่งไป LINE</b> · ชื่อครูตามตารางจริง · แก้หัวข้อ/อิโมจิ/คำลงท้ายที่แท็บตั้งค่า</li>
+    <li><b>รายงานเวร</b> → กดปุ่ม <b>📝 รายงานเวร</b> (แถวปุ่มใหญ่ใต้หัวข้อเวร 7 คืน หรือในหน้าต่างแก้ไขคืน) เลือกเย็น/เช้า ใส่จำนวนนักเรียน แล้วกด <b>คัดลอก</b> หรือ <b>ส่งไป LINE</b> · ชื่อครูตามตารางจริง · แก้หัวข้อ/อิโมจิ/คำลงท้ายที่แท็บตั้งค่า</li>
     <li>กด <b>บันทึก</b></li>
-    <li>กด <b>📣 ประกาศตาราง</b> (ปุ่มอยู่หน้าตารางเวร ข้างปุ่มรายงานเวร และในแถบสถานะเดือน ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง ถ้าแก้ตารางเยอะหลังประกาศ กด <b>📣 ประกาศใหม่ทับ</b> ได้ ระบบเก็บสำเนาเดิมไว้ในประวัติ</li>
+    <li>กด <b>📣 ประกาศตาราง</b> (ปุ่มอยู่หน้าตารางเวร แถวปุ่มใหญ่ใต้หัวข้อเวร 7 คืน ข้างปุ่มรายงานเวร และในแถบสถานะเดือน ระบบเก็บสำเนาตารางที่ส่งให้ครู) แล้วกด <b>บันทึก</b> อีกครั้ง ถ้าแก้ตารางเยอะหลังประกาศ กด <b>📣 ประกาศใหม่ทับ</b> ได้ ระบบเก็บสำเนาเดิมไว้ในประวัติ</li>
     <li>ปุ่ม <b>ส่ง LINE</b> → ตรวจรูปและข้อความ → <b>แชร์รูป + ข้อความ</b> → เลือกกลุ่ม LINE แล้วกดส่งเอง</li>
   </ol>
 
@@ -1616,7 +1634,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.23.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.23.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -1860,16 +1878,17 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         (ns.length ? ns.map((n) => '<span class="chip" style="' + chipStyle(n) + '">ครู' + esc(n) + '</span>').join('') : '<span class="pend">รอหัวหน้าหอ</span>') + '</span></button>';
     }).join('');
     const sub = view.focus ? be(days[0]) + ' – ' + be(days[6]) : 'เมื่อคืน · คืนนี้ · ล่วงหน้า 5 คืน';
-    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button>' + annBtn() + '<button class="btn sm primary" data-action="report">📝 รายงานเวร</button>' +
+    const actions = '<div class="wk-actions">' + annBtn({ compact: false }) + '<button type="button" class="btn primary" data-action="report">📝 รายงานเวร</button></div>';
+    const ctl = '<div class="wk-ctl"><button class="btn sm" data-action="wk-shift" data-n="-7" aria-label="ย้อนหลัง 7 คืน">◀</button><button class="btn sm" data-action="wk-today"' + (view.focus ? '' : ' disabled') + '>วันนี้</button><button class="btn sm" data-action="wk-shift" data-n="7" aria-label="ถัดไป 7 คืน">▶</button>' +
       '<label class="wk-go">ไปที่วันที่<input type="date" data-role="wkgo" value="' + (view.focus || t) + '"></label></div>';
-    return '<div class="noprint wk-wrap" id="wkStrip"><h2 class="sec">เวร 7 คืน <span class="muted" style="font-weight:400;font-size:.8rem">' + sub + ' · แตะการ์ดเพื่อแก้ไข</span></h2>' + ctl + '<div class="wk-track">' + cards + '</div></div>';
+    return '<div class="noprint wk-wrap" id="wkStrip"><h2 class="sec">เวร 7 คืน <span class="muted" style="font-weight:400;font-size:.8rem">' + sub + ' · แตะการ์ดเพื่อแก้ไข</span></h2>' + actions + ctl + '<div class="wk-track">' + cards + '</div></div>';
   }
 
   // ปุ่มประกาศ (ใช้หลายที่): ร่าง = "ประกาศ" / ประกาศแล้ว = "ประกาศใหม่ทับ" / ปิดเดือนแล้ว = ไม่แสดง
-  function annBtn(cls) {
+  function annBtn({ compact = true } = {}) {
     const mi = monthInfo(view.ym);
     if (mi.closedAt) return '';
-    return '<button class="btn sm ' + (cls || (mi.announcedAt ? '' : 'primary')) + '" data-action="announce">' + (mi.announcedAt ? '📣 ประกาศใหม่ทับ' : '📣 ประกาศตาราง') + '</button>';
+    return '<button type="button" class="btn' + (compact ? ' sm' : '') + (mi.announcedAt ? '' : ' primary') + '" data-action="announce">' + (mi.announcedAt ? '📣 ประกาศใหม่ทับ' : '📣 ประกาศตาราง') + '</button>';
   }
 
   function monthBar(title) {
@@ -2131,7 +2150,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
         : mi.announcedAt ? '<p class="muted">ยังไม่มีการเปลี่ยนเวรหลังประกาศ</p>' : '') +
       ((mi.history || []).length ? '<p class="muted">ประกาศใหม่ทับแล้ว ' + mi.history.length + ' ครั้ง · ประกาศครั้งก่อน: ' + mi.history.map((h) => dt(h.announcedAt) + ' (เปลี่ยนหลังประกาศ ' + (h.changes || []).length + ' ครั้ง)').join(' · ') + '</p>' : '') +
       '<div class="row" style="margin-top:10px">' + (mi.closedAt ? '<button class="btn" data-action="reopen-month">เปิดเดือนอีกครั้ง</button>'
-        : annBtn('') + '<button class="btn primary" data-action="close-month">ปิดเดือน (จ่ายเงินแล้ว)</button>') + '</div></div>';
+        : annBtn() + '<button class="btn primary" data-action="close-month">ปิดเดือน (จ่ายเงินแล้ว)</button>') + '</div></div>';
   }
 
   // ใบลงชื่อรับค่าตอบแทน: หัวหน้าหอรับเงินจากการเงินแล้วโอนให้ครูทีละคน ใบนี้เป็นหลักฐานคุ้มครองผู้จ่าย
