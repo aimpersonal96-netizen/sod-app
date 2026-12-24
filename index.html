@@ -1,5 +1,5 @@
 <!doctype html>
-<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.25.0) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
+<!-- ไฟล์นี้สร้างอัตโนมัติจาก index.html + app.css + core.js + app.js ด้วย scripts/build.js (เวอร์ชัน 1.25.1) อย่าแก้ตรงนี้ แก้ที่ต้นทางแล้วรัน npm run build -->
 <html lang="th">
 <head>
 <meta charset="utf-8">
@@ -810,6 +810,47 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 @media (prefers-reduced-motion: reduce) {
   .dorm-theme *, .dorm-theme *::before, .dorm-theme *::after { scroll-behavior: auto !important; transition: none !important; }
 }
+
+
+/* 1.25.1 UX Polish: กติกาและการจัดเก็บข้อมูลเดิม; ปรับจุดสัมผัสและการเตือน */
+/* ปุ่มเปิดรายละเอียดและยืนยันเป็นพี่น้องกัน ไม่ซ้อนปุ่ม; งานพิมพ์ยังใช้ layout เดิม */
+.cell-open { appearance: none; -webkit-appearance: none; display: flex; flex: 1 1 auto; flex-direction: column; align-items: stretch; gap: inherit; width: 100%; min-width: 0; border: 0; padding: 0; margin: 0; background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.sd-compact { display: none; }
+@media screen {
+  .dorm-theme .cell.duty-cell { min-width: 0; }
+  .dorm-theme .cell-open { border-radius: 6px; min-height: 44px; }
+  .dorm-theme .cell-open:focus-visible, .dorm-theme .cfb:focus-visible { outline: 2px solid var(--gold); outline-offset: -2px; }
+  .dorm-theme button.cfb { appearance: none; -webkit-appearance: none; width: 100%; height: auto; min-height: 44px; margin: 1px 0 0; padding: 0; border: 1px solid #4B668A; border-radius: 6px; background: #0B1526; color: #C2D7F3; line-height: 1; font-size: 1rem; touch-action: manipulation; }
+  .dorm-theme button.cfb::before { content: none; } /* ไม่ขยายพื้นที่ไปทับปุ่มรายละเอียด/วันที่ข้างเคียง */
+  .dorm-theme button.cfb .cfb-mark { display: grid; place-items: center; width: 22px; height: 22px; font-weight: 750; line-height: 1; }
+  .dorm-theme button.cfb.on { background: #183D36; border-color: #55C993; color: #86EFAC; }
+  .dorm-theme button.cfb:active { transform: none; background: #28445F; }
+  .dorm-theme .danger-zone { border: 1px solid #A85562; background: #29212D; margin-top: 18px; }
+  .dorm-theme .danger-zone > summary { min-height: 44px; cursor: pointer; color: var(--err); }
+  .dorm-theme .danger-zone > summary span { color: var(--muted); font-size: .78rem; margin-left: 8px; }
+  .dorm-theme .danger-zone > p { margin: 12px 0; }
+  .dorm-theme .danger-zone > button { min-height: 44px; }
+}
+@media screen and (max-width: 820px) {
+  /* หัวภาพอยู่ตำแหน่งเดิมใน flow; เมื่อหลุดวิวจะแสดงแถบสั้น โดยไม่กระโดดขณะเลื่อน */
+  html { scroll-padding-top: calc(64px + env(safe-area-inset-top)); scroll-padding-bottom: calc(168px + env(safe-area-inset-bottom)); }
+  .dorm-theme .sd-compact { position: fixed; z-index: 18; inset: 0 0 auto; background: #112039; border-bottom: 1px solid #405A7A; padding: calc(6px + env(safe-area-inset-top)) 12px 6px; align-items: center; justify-content: space-between; gap: 8px; box-shadow: 0 4px 12px #0004; }
+  .dorm-theme.hero-condensed .sd-compact { display: flex; }
+  .dorm-theme .sd-compact-copy { min-width: 0; line-height: 1.25; }
+  .dorm-theme .sd-compact-copy strong { display: block; color: var(--ink); font-size: .95rem; overflow-wrap: anywhere; }
+  .dorm-theme .sd-compact-copy span { display: block; color: var(--muted); font-size: .7rem; }
+  .dorm-theme .staff-add, .dorm-theme .page-subtitle[id] { scroll-margin-top: 4px; }
+  /* แสดงแถบเฉพาะตอนมีแบบร่าง; ไม่ซ้อนเมนูล่าง และเผื่อพื้นที่ให้เลื่อนจนเห็นเนื้อหาสุดท้าย */
+  body.dorm-theme.has-unsaved { padding-bottom: calc(178px + env(safe-area-inset-bottom)); }
+  .dorm-theme .save-dock { position: fixed; z-index: 19; left: 8px; right: 8px; bottom: calc(68px + env(safe-area-inset-bottom)); display: grid; grid-template-columns: 1fr 1fr; gap: 6px 8px; margin: 0; padding: 9px 10px; border-radius: 14px; box-shadow: 0 5px 24px #0007; }
+  .dorm-theme .save-dock > strong { grid-column: 1 / -1; font-size: .85rem; }
+  .dorm-theme .save-dock > button { min-height: 44px; font-size: .86rem; padding: 4px 8px; justify-content: center; }
+  .dorm-theme.has-unsaved .toast { bottom: calc(174px + env(safe-area-inset-bottom)); z-index: 21; }
+}
+@media print {
+  .cell-open { display: flex; flex: 1 1 auto; gap: inherit; }
+  .sd-compact, .save-dock, .danger-zone, button.cfb { display: none !important; }
+}
 </style>
 </head>
 <body>
@@ -832,7 +873,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   'use strict';
 
   // เลขเวอร์ชันของแอป (ต้องตรงกับ package.json, APP_VERSION ใน app.js และคู่มือ มีเทสต์ตรวจ)
-  const VERSION = '1.25.0';
+  const VERSION = '1.25.1';
   const SCHEMA = 4;
   const DAY_MS = 86400000;
   const THAI_DOW = ['อาทิตย์', 'จันทร์', 'อังคาร', 'พุธ', 'พฤหัสบดี', 'ศุกร์', 'เสาร์'];
@@ -1779,9 +1820,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   <h2 id="g-icons">6. สัญลักษณ์บนหน้าจอ</h2>
   <ul>
     <li>หัวการ์ด/ชื่อโทน<span class="tag-blue"><b>ฟ้า</b></span> = ชุดชาย · โทน<span class="tag-pink"><b>ชมพู</b></span> = ชุดหญิง · <span class="tag-gray">เทา</span> = ไม่มีเวร</li>
-    <li>ช่อง<b>โทนม่วงอ่อน</b> = ล็อกคืน (ตัวสร้างไม่แก้) · ช่อง<b>กรอบเขียวสว่าง</b> = ยืนยันว่าอยู่เวรจริงแล้ว (วงกลมเล็กมุมล่างขวา แตะเพื่อยืนยัน/ยกเลิก) · <b>กลุ่ม n</b> มุมล่างซ้าย = เวรกลางวันของวันนั้น · <b>เดี่ยว</b> = เวรเดี่ยว · <b>หยุด</b> = คืนวันหยุด · <b>แก้</b> = เปลี่ยนหลังประกาศ</li>
+    <li>ช่อง<b>โทนม่วงอ่อน</b> = ล็อกคืน (ตัวสร้างไม่แก้) · ช่อง<b>กรอบเขียวสว่าง</b> = ยืนยันว่าอยู่เวรจริงแล้ว (แถบวงกลมด้านล่างของช่องวัน แตะเพื่อยืนยัน/ยกเลิก · แตะพื้นที่วันที่ด้านบนเพื่อเปิดรายละเอียด) · <b>กลุ่ม n</b> มุมล่างซ้าย = เวรกลางวันของวันนั้น · <b>เดี่ยว</b> = เวรเดี่ยว · <b>หยุด</b> = คืนวันหยุด · <b>แก้</b> = เปลี่ยนหลังประกาศ</li>
     <li><span class="ui-chip">📝</span> ร่าง · <span class="ui-chip">📣</span> ประกาศแล้ว · <span class="ui-chip">🔒</span> ปิดเดือนแล้ว</li>
-    <li><span class="ui-chip">🔔</span> กระดิ่ง = จำนวนรายการที่ต้องดู · แถบเหลือง "มีการแก้ไขที่ยังไม่ได้บันทึก" = ต้องกดบันทึก</li>
+    <li><span class="ui-chip">🔔</span> กระดิ่ง = จำนวนรายการที่ต้องดู · แถบเตือน "มีการแก้ไขที่ยังไม่ได้บันทึก" = ต้องกดบันทึก (บนมือถืออยู่เหนือเมนูล่าง) · การ์ดสำรองข้อมูลสีส้ม = ควรสำรองข้อมูล · เมื่อเลื่อนพ้นภาพอาคาร หัวแอปย่อให้เห็นชื่อหน้าและปุ่มคู่มือ/กระดิ่ง</li>
   </ul>
 </section>
 
@@ -1794,6 +1835,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     <li>ข้อมูลในไอคอนหน้าจอโฮม กับใน <span class="tech-pill">Safari</span> ปกติ <b>แยกกัน</b> ใช้ที่เดียวเป็นหลัก</li>
     <li>ย้ายเครื่อง: เครื่องเก่า สำรอง/ซิงก์ → เครื่องใหม่ นำเข้า/ดึงข้อมูล</li>
     <li>ทำพลาด: แท็บตั้งค่า → <b>ประวัติเวอร์ชัน</b> ย้อนกลับได้ 10 ครั้งล่าสุด · หรือ "ยกเลิกการแก้ไข" ถ้ายังไม่บันทึก</li>
+    <li class="li-warning">ปุ่ม <b>ล้างข้อมูลทั้งหมด</b> อยู่ท้ายแท็บตั้งค่า ในหมวด "คำสั่งที่มีความเสี่ยง" แยกจากสำรอง/นำเข้า · สำรองไฟล์ก่อนทุกครั้ง</li>
     <li><b>ห้ามส่ง <span class="tech-pill">token</span> ของ <span class="tech-pill">GitHub</span> ให้ใคร</b> (รวมถึง AI) ถ้าเผลอส่ง ให้ลบแล้วสร้างใหม่</li>
   </ul>
 </section>
@@ -1929,7 +1971,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
 (function () {
   'use strict';
   const S = window.SOD;
-  const APP_VERSION = '1.25.0'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
+  const APP_VERSION = '1.25.1'; // ต้องตรงกับ SOD.VERSION ใน core.js (ถ้าไม่ตรง แปลว่าอัปโหลดไฟล์ไม่ครบ)
   const KEY_SAVED = 'sod-v2-saved', KEY_DRAFT = 'sod-v2-draft'; // 'v2' = รูปแบบที่เก็บใน localStorage ไม่ใช่เวอร์ชันข้อมูล
 
   // ---------- สถานะ: แก้ไขได้ทันที แต่ต้องกด "บันทึก" จึงเป็นฉบับที่บันทึก ----------
@@ -2101,6 +2143,12 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   // ---------- เรนเดอร์ ----------
   // [id, ชื่อเต็ม, ชื่อสั้นบนเมนูล่างของมือถือ, ไอคอน]
   const TABS = [['schedule', 'ตารางเวร', 'ตาราง', 'calendar'], ['summary', 'สรุป/ค่าตอบแทน', 'สรุป', 'chart'], ['people', 'ครู/วันไม่ว่าง', 'ครู', 'users'], ['settings', 'ตั้งค่า', 'ตั้งค่า', 'sliders']];
+  let lastSaveMarkup = '';
+  // แสดงหัวแบบย่อเมื่อหัวภาพเดิมเลื่อนพ้นจอ โดยไม่เปลี่ยนความสูงของเนื้อหา (ไม่กระโดดขณะเลื่อน)
+  function syncCompactHeader() {
+    const heading = $('.sd-heading');
+    document.body.classList.toggle('hero-condensed', !!(heading && heading.getBoundingClientRect().bottom <= 0));
+  }
   function render() {
     document.body.classList.add('dorm-theme');
     document.body.classList.toggle('schedule-theme', view.tab === 'schedule');
@@ -2109,11 +2157,20 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     $('#hero').innerHTML = heroHtml();
     const body = { schedule: renderSchedule, summary: renderSummary, people: renderPeople, settings: renderSettings, guide: renderGuide }[view.tab]();
     const mismatch = S.VERSION !== APP_VERSION ? '<div class="banner err noprint"><strong>ไฟล์ตัวแอปไม่ตรงกัน</strong><span>core.js เวอร์ชัน ' + S.VERSION + ' แต่ app.js เวอร์ชัน ' + APP_VERSION + ' อัปโหลดไฟล์ให้ครบและเป็นชุดเดียวกัน</span></div>' : '';
-    $('#app').innerHTML = mismatch + (view.tab === 'schedule' || view.tab === 'settings' || view.tab === 'guide' ? '' : monthBar(view.tab === 'people' ? 'ครู · ข้อมูลครูและวันที่ไม่ว่าง' : '')) + '<div id="savebar">' + saveBar() + '</div>' + body;
+    lastSaveMarkup = saveBar();
+    $('#app').innerHTML = mismatch + (view.tab === 'schedule' || view.tab === 'settings' || view.tab === 'guide' ? '' : monthBar(view.tab === 'people' ? 'ครู · ข้อมูลครูและวันที่ไม่ว่าง' : '')) + '<div id="savebar">' + lastSaveMarkup + '</div>' + body;
+    syncCompactHeader();
     { const tr = document.querySelector('.wk-track'), td = tr && (tr.querySelector('.wkc.is-focus') || tr.querySelector('.wkc.is-today') || tr.querySelector('.wkc')); if (td) tr.scrollLeft += td.getBoundingClientRect().left - tr.getBoundingClientRect().left - 28; }
   }
   // บันทึกแบบร่างโดยไม่วาดหน้าใหม่ทั้งหน้า (ใช้กับช่องพิมพ์ข้อความ เพื่อไม่ให้ช่องที่ผู้ใช้แตะต่อหลุดโฟกัส)
-  function commitSoft() { write(KEY_DRAFT, JSON.stringify(state)); $('#savebar').innerHTML = saveBar(); $('#hero').innerHTML = heroHtml(); }
+  function commitSoft() {
+    write(KEY_DRAFT, JSON.stringify(state));
+    const markup = saveBar();
+    // คงปุ่มเดิมไว้ถ้าข้อความสถานะไม่เปลี่ยน เพื่อให้การแตะบันทึกหลังกรอกข้อความไม่หลุด
+    if (markup !== lastSaveMarkup) { $('#savebar').innerHTML = markup; lastSaveMarkup = markup; }
+    $('#hero').innerHTML = heroHtml();
+    syncCompactHeader();
+  }
 
   // หัวแอป: ทักทาย + กระดิ่ง (จำนวนรายการที่ต้องดูของเดือน) · ตัวเลขใหญ่ = คืนที่จัดครบ 2 คน / คืนเวรทั้งเดือน · แถวเวรคืนนี้
   function heroHtml() {
@@ -2127,8 +2184,9 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       : ns.length ? ns.map((n) => '<span class="hero-name"><i class="dot" style="background:' + color(n) + '"></i>ครู' + esc(n) + '</span>').join('')
       : '<span class="hero-none">ยังไม่จัด</span>';
     const pageTitle = { schedule: 'ฟ้าทะลายโจร', summary: 'สรุปและค่าตอบแทน', people: 'ครูและวันไม่ว่าง', settings: 'ตั้งค่า', guide: 'คู่มือการใช้งาน' }[view.tab];
-    const heading = '<div class="sd-heading"><div class="sd-heading-content"><div class="sd-heading-copy"><span class="sd-overline">' + (view.tab === 'schedule' ? 'ระบบบริหารหอนอน' : 'หอฟ้าทะลายโจร') + '</span><h1>' + pageTitle + '</h1><p>' + S.THAI_DOW[S.dow(d)] + ' ' + be(d) + ' · v' + APP_VERSION + '</p></div>' +
-      '<div class="sd-heading-actions"><button class="bell guide-btn" data-action="guide" aria-label="คู่มือการใช้งาน">📖</button><button class="bell" data-action="goto" data-target="issues" aria-label="รายการที่ต้องดู ' + alerts + ' รายการ">' + icon('bell') + (alerts ? '<span class="bell-n">' + (alerts > 99 ? '99+' : alerts) + '</span>' : '') + '</button></div></div></div>';
+    const headingActions = '<div class="sd-heading-actions"><button class="bell guide-btn" data-action="guide" aria-label="คู่มือการใช้งาน">📖</button><button class="bell" data-action="goto" data-target="issues" aria-label="รายการที่ต้องดู ' + alerts + ' รายการ">' + icon('bell') + (alerts ? '<span class="bell-n">' + (alerts > 99 ? '99+' : alerts) + '</span>' : '') + '</button></div>';
+    const heading = '<div class="sd-heading"><div class="sd-heading-content"><div class="sd-heading-copy"><span class="sd-overline">' + (view.tab === 'schedule' ? 'ระบบบริหารหอนอน' : 'หอฟ้าทะลายโจร') + '</span><h1>' + pageTitle + '</h1><p>' + S.THAI_DOW[S.dow(d)] + ' ' + be(d) + ' · v' + APP_VERSION + '</p></div>' + headingActions + '</div></div>' +
+      '<div class="sd-compact noprint"><div class="sd-compact-copy"><strong>' + pageTitle + '</strong><span>v' + APP_VERSION + '</span></div>' + headingActions + '</div>';
     if (view.tab === 'schedule') {
       const percent = st.nights ? done / st.nights * 100 : 0;
       return heading +
@@ -2166,7 +2224,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     else slides.push(['ok', 'ผ่านเงื่อนไขพื้นฐานครบ', 'คู่เพศเดียวกัน · สลับชุด · ไม่ชนเวรกลางวัน', btn('พิมพ์ตาราง', 'data-action="print"')]);
     if (S.activeStaff(state).length && !(state.terms || []).length) slides.push(['warn', 'ยังไม่ได้ตั้งเทอม', 'ตั้งเทอมเพื่อให้ระบบเกลี่ยเวรสะสมทั้งเทอม (รวมเวรวันหยุด) ตอนนี้นับเฉพาะในเดือน', btn('ตั้งเทอม', 'data-action="tab" data-tab="settings"')]);
     if (riskN) slides.push(['warn', 'ช่วงเสี่ยง ' + riskN + ' คืน', 'ครูไม่ว่างจนชุดเหลือน้อย ควรดูก่อนสร้างตาราง', btn('ดูช่วงเสี่ยง', 'data-action="goto" data-target="risk"')]);
-    if (unbacked()) slides.push(['ok', 'ยังไม่ได้สำรองข้อมูล', meta.lastBackupAt ? 'สำรองล่าสุด ' + dt(meta.lastBackupAt) : 'ยังไม่เคยสำรอง เก็บไฟล์ไว้ใน iCloud Drive', btn('สำรองตอนนี้', 'data-action="export-json"')]);
+    if (unbacked()) slides.push(['warn', 'ยังไม่ได้สำรองข้อมูล', meta.lastBackupAt ? 'สำรองล่าสุด ' + dt(meta.lastBackupAt) : 'ยังไม่เคยสำรอง เก็บไฟล์ไว้ใน iCloud Drive', btn('สำรองตอนนี้', 'data-action="export-json"')]);
     return '<div class="feat noprint"><div class="feat-track">' + slides.map(([kind, title, sub, b], i) =>
       '<div class="feat-card feat-' + kind + '"><div class="feat-txt"><span class="feat-brand">🌙 หอฟ้าทะลายโจร</span><strong>' + title + '</strong><span class="feat-sub">' + sub + '</span>' + b + '</div>' + featArt(kind, i) + '</div>').join('') + '</div>' +
       (slides.length > 1 ? '<div class="dots">' + slides.map((x, i) => '<button class="dot-btn" data-action="feat-dot" data-i="' + i + '" aria-label="การ์ดที่ ' + (i + 1) + '"' + (i ? '' : ' aria-current="true"') + '></button>').join('') + '</div>' : '') + '</div>';
@@ -2202,7 +2260,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   }
   function saveBar() {
     const dirty = isDirty(), stale = unbacked();
-    const banner = dirty ? '<div class="banner warn noprint"><strong class="dirty">มีการแก้ไขที่ยังไม่ได้บันทึก</strong>' +
+    document.body.classList.toggle('has-unsaved', dirty);
+    const banner = dirty ? '<div class="banner warn noprint save-dock" role="group" aria-label="การแก้ไขที่ยังไม่ได้บันทึก"><strong class="dirty" role="status">มีการแก้ไขที่ยังไม่ได้บันทึก</strong>' +
       '<button class="btn primary" data-action="save">บันทึก</button><button class="btn" data-action="discard">ยกเลิกการแก้ไข</button></div>' : '';
     const backup = stale ? '<span class="dirty" title="' + (meta.lastBackupAt ? 'สำรองล่าสุด ' + dt(meta.lastBackupAt) : 'ยังไม่เคยสำรอง') + '">⚠ ยังไม่ได้สำรอง</span><button class="btn sm" data-action="export-json">สำรอง</button>'
       : '<span class="muted">' + (meta.lastBackupAt ? 'สำรอง ' + dtShort(meta.lastBackupAt) : 'ยังไม่เคยสำรอง') + '</span>';
@@ -2243,14 +2302,14 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
     for (let i = 0; i < S.dow(start); i++) cells += '<div class="cell blank"></div>';
     // ปุ่มยืนยันอยู่เวรจริงในช่องวัน (เฉพาะคืนที่เวรจบแล้ว): ○ = ยังไม่ยืนยัน แตะยืนยันได้เลย · ✔ = ยืนยันแล้ว แตะอีกครั้งเพื่อยกเลิก
     const upto = confirmUpto();
-    const cfBtn = (d, ns) => (!ns.length || d > upto ? '' : '<span class="cfb noprint' + (state.confirmed[d] ? ' on' : '') + '" role="button" tabindex="0" data-action="confirm-night" data-date="' + d + '" aria-label="' + (state.confirmed[d] ? 'ยืนยันอยู่เวรจริงแล้ว แตะเพื่อยกเลิก' : 'แตะเพื่อยืนยันว่าอยู่เวรจริง') + '">' + (state.confirmed[d] ? '✔' : '○') + '</span>');
+    const cfBtn = (d, ns) => (!ns.length || d > upto ? '' : '<button type="button" class="cfb noprint' + (state.confirmed[d] ? ' on' : '') + '" data-action="confirm-night" data-date="' + d + '" aria-pressed="' + !!state.confirmed[d] + '" aria-label="' + (state.confirmed[d] ? 'ยกเลิกการยืนยันอยู่เวรจริง' : 'ยืนยันอยู่เวรจริง') + ' คืน ' + be(d) + '"><span class="cfb-mark" aria-hidden="true">' + (state.confirmed[d] ? '✔' : '○') + '</span></button>');
     nights.forEach((d) => {
       const w = S.dow(d), cls = (w === 6 ? ' sat' : w === 0 ? ' sun' : '') + (d === localToday() ? ' is-today' : '');
       const head = '<span class="dn"><span class="num">' + Number(d.slice(8)) + '<span class="wk">' + S.THAI_DOW[w] + '</span></span></span>';
       // ท้ายช่อง: เลขกลุ่มเวรกลางวัน (ซ้าย) กับปุ่มยืนยัน (ขวา) แยกจากเลขวันที่ที่หัวช่อง · ล็อก = โทนสีช่อง (lk) · ยืนยัน = กรอบเขียวสว่าง (cfm)
-      const foot = (ns) => '<span class="cfoot"><span class="dg" title="เวรกลางวันกลุ่ม ' + dgText(d) + '"><i class="gf">กลุ่ม </i><i class="gs">ก.</i>' + dgText(d) + '</span>' + cfBtn(d, ns) + '</span>';
+      const foot = () => '<span class="cfoot"><span class="dg" title="เวรกลางวันกลุ่ม ' + dgText(d) + '"><i class="gf">กลุ่ม </i><i class="gs">ก.</i>' + dgText(d) + '</span></span>';
       const tone = (state.locked[d] ? ' lk' : '') + (state.confirmed[d] ? ' cfm' : '');
-      if (!S.isDutyNight(state, d)) { cells += '<div class="cell off' + cls + '" data-date="' + d + '">' + head + '<span class="body"><span class="muted">' + offLabel(d) + '</span></span>' + foot([]) + '</div>'; return; }
+      if (!S.isDutyNight(state, d)) { cells += '<div class="cell off' + cls + '" data-date="' + d + '">' + head + '<span class="body"><span class="muted">' + offLabel(d) + '</span></span>' + foot() + '</div>'; return; }
       const ns = state.schedule[d] || [];
       const g = ns.length ? (S.nightGender(state, d) || genders[d]) : genders[d];
       const b = by[d], changed = (monthInfo(view.ym).changes || []).some((c) => c.date === d);
@@ -2259,7 +2318,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       const hn = S.holidayName(state, d);
       const tags = gtag(g) + (hn ? '<span class="tagx hol" title="' + esc(hn) + '">หยุด</span>' : '') + (S.isSingle(state, d) ? '<span class="tagx">เดี่ยว</span>' : '') + (changed ? '<span class="tagx chg noprint" title="เปลี่ยนหลังประกาศ">แก้</span>' : '') + (ackBy[d] ? '<span class="tagx ack noprint" title="รับทราบการเตือนแล้ว">ทราบ</span>' : '');
       const tip = [hn].concat(b ? b.msgs : [], (ackBy[d] || []).map((m) => 'รับทราบแล้ว · ' + m)).filter(Boolean);
-      cells += '<button class="cell' + cls + (hn ? ' hol' : '') + tone + flag + '" data-action="edit" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + '</span>' + foot(ns) + '</button>';
+      cells += '<div class="cell duty-cell' + cls + (hn ? ' hol' : '') + tone + flag + '" data-date="' + d + '"><button type="button" class="cell-open" data-action="edit" data-date="' + d + '"' + (tip.length ? ' title="' + esc(tip.join('\n')) + '"' : '') + '>' + head + '<span class="body"><span class="tagrow">' + tags + '</span>' + inner + '</span>' + foot() + '</button>' + cfBtn(d, ns) + '</div>';
     });
 
     const riskErr = risk.filter((r) => r.level === 'error').length;
@@ -2658,10 +2717,11 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
       '<p class="muted" style="margin-bottom:0">กลุ่มเวรกลางวันของครูแต่ละคน แก้ที่แท็บ <strong>ครู</strong></p></details>' +
       '<h2 class="page-subtitle noprint" id="settings-data">ข้อมูลและสำรอง</h2><div class="card"><h2>สำรอง / นำเข้าข้อมูล</h2><p class="muted">ข้อมูลเก็บในเบราว์เซอร์ของเครื่องนี้เท่านั้น · ' + (meta.lastBackupAt ? 'สำรองล่าสุด ' + dt(meta.lastBackupAt) : 'ยังไม่เคยสำรอง') + '</p>' +
       '<p class="muted">ก่อนสำรอง ควรกด "บันทึก" ก่อน ไฟล์ที่ได้ชื่อมีวันที่-เวลา เก็บไว้ในโฟลเดอร์ที่ซิงก์ข้ามเครื่อง (เช่น iCloud Drive) · การนำเข้า <strong>แทนที่ข้อมูลทั้งหมด ไม่ใช่รวมข้อมูล</strong></p><div class="row">' +
-      '<button class="btn primary" data-action="export-json">สำรองข้อมูล</button><button class="btn" data-action="import-json">นำเข้าข้อมูล</button><button class="btn danger" data-action="reset">ล้างข้อมูลทั้งหมด</button></div></div>' +
+      '<button class="btn primary" data-action="export-json">สำรองข้อมูล</button><button class="btn" data-action="import-json">นำเข้าข้อมูล</button></div></div>' +
       syncCard() +
       historyCard() +
-      '<div class="card"><h2>เกี่ยวกับแอป</h2><p class="muted" style="margin:0">เวอร์ชันแอป <strong>' + APP_VERSION + '</strong> · โครงสร้างข้อมูล ' + S.SCHEMA + ' · ใช้ตรวจว่าแต่ละเครื่องใช้แอปเวอร์ชันเดียวกันหรือไม่</p></div>';
+      '<div class="card"><h2>เกี่ยวกับแอป</h2><p class="muted" style="margin:0">เวอร์ชันแอป <strong>' + APP_VERSION + '</strong> · โครงสร้างข้อมูล ' + S.SCHEMA + ' · ใช้ตรวจว่าแต่ละเครื่องใช้แอปเวอร์ชันเดียวกันหรือไม่</p></div>' +
+      '<details class="card danger-zone noprint"><summary><strong>⚠ คำสั่งที่มีความเสี่ยง</strong><span>ล้างข้อมูลในเครื่องนี้</span></summary><p class="muted">การล้างข้อมูลจะคืนข้อมูลในแอปเครื่องนี้เป็นค่าเริ่มต้น ไม่ลบข้อมูลบน GitHub ให้สำรองไฟล์ก่อนทุกครั้ง</p><button class="btn danger" data-action="reset">ล้างข้อมูลทั้งหมด</button></details>';
   }
 
   function historyCard() {
@@ -3374,7 +3434,7 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   });
 
   document.addEventListener('keydown', (ev) => {
-    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('li[data-action], .cfb[data-action]')) { ev.preventDefault(); ev.target.click(); }
+    if ((ev.key === 'Enter' || ev.key === ' ') && ev.target.matches && ev.target.matches('li[data-action]')) { ev.preventDefault(); ev.target.click(); }
   });
 
   document.addEventListener('change', (ev) => {
@@ -3457,6 +3517,8 @@ button.btn.st-purple { background: #EAE3FA; color: #4B35A0; border-color: #C9BBF
   });
 
   window.addEventListener('afterprint', () => document.body.classList.remove('print-receipt'));
+  window.addEventListener('scroll', syncCompactHeader, { passive: true });
+  window.addEventListener('resize', syncCompactHeader, { passive: true });
   dlg().addEventListener('click', (ev) => { if (ev.target === ev.currentTarget) ev.currentTarget.close(); });
   // จำสถานะเปิด/พับของการ์ดช่วงเสี่ยง (เรนเดอร์ใหม่แล้วไม่พับกลับ)
   document.addEventListener('toggle', (ev) => { const t = ev.target; if (t && t.id === 'risk') view.riskOpen = t.open; else if (t && t.id === 'issues') view.issuesOpen = t.open; }, true);
